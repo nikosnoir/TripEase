@@ -1,0 +1,23 @@
+name: tripease
+description: "Travel companion app UI/UX."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.8.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  intl: ^0.20.2  # For dates
+  http: ^1.6.0
+  google_generative_ai: ^0.4.0
+  url_launcher: ^6.3.1
+
+flutter:
+  uses-material-design: true
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
