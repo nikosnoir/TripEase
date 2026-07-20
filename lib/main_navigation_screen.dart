@@ -589,12 +589,63 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ValueListenableBuilder<ThemeMode>(
             valueListenable: themeNotifier,
             builder: (context, currentMode, child) {
-              return SwitchListTile(
-                title: const Text("Dark Mode"),
-                secondary: Icon(currentMode == ThemeMode.dark ? Icons.dark_mode : Icons.light_mode),
-                value: currentMode == ThemeMode.dark,
-                onChanged: (bool value) {
-                  themeNotifier.value = value ? ThemeMode.dark : ThemeMode.light;
+              IconData themeIcon = Icons.brightness_auto;
+              String themeText = "System Default";
+              if (currentMode == ThemeMode.light) {
+                themeIcon = Icons.light_mode;
+                themeText = "Light Mode";
+              } else if (currentMode == ThemeMode.dark) {
+                themeIcon = Icons.dark_mode;
+                themeText = "Dark Mode";
+              }
+
+              return ListTile(
+                leading: Icon(themeIcon),
+                title: const Text("Appearance"),
+                subtitle: Text(themeText),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  showDialog(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text("Choose Theme"),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          RadioListTile<ThemeMode>(
+                            title: const Text("Light Mode"),
+                            secondary: const Icon(Icons.light_mode),
+                            value: ThemeMode.light,
+                            groupValue: currentMode,
+                            onChanged: (val) {
+                              themeNotifier.value = val!;
+                              Navigator.pop(context);
+                            },
+                          ),
+                          RadioListTile<ThemeMode>(
+                            title: const Text("Dark Mode"),
+                            secondary: const Icon(Icons.dark_mode),
+                            value: ThemeMode.dark,
+                            groupValue: currentMode,
+                            onChanged: (val) {
+                              themeNotifier.value = val!;
+                              Navigator.pop(context);
+                            },
+                          ),
+                          RadioListTile<ThemeMode>(
+                            title: const Text("System Default"),
+                            secondary: const Icon(Icons.brightness_auto),
+                            value: ThemeMode.system,
+                            groupValue: currentMode,
+                            onChanged: (val) {
+                              themeNotifier.value = val!;
+                              Navigator.pop(context);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
                 },
               );
             },

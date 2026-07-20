@@ -5,7 +5,7 @@ import 'package:tripease/main_navigation_screen.dart';
 import 'package:tripease/login_screen.dart';
 import 'firebase_options.dart';
 
-final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
+final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.system);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
