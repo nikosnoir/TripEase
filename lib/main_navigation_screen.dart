@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tripease/trip.dart';
 import 'package:tripease/main.dart';
 import 'package:tripease/service/ml_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'currency_page.dart';
 
@@ -17,6 +20,30 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
   final List<Trip> _myTrips = []; // Shared list for the whole app
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTrips();
+  }
+
+  Future<void> _loadTrips() async {
+    final prefs = await SharedPreferences.getInstance();
+    final String? tripsJson = prefs.getString('my_trips');
+    if (tripsJson != null) {
+      final List<dynamic> decoded = jsonDecode(tripsJson);
+      setState(() {
+        _myTrips.clear();
+        _myTrips.addAll(decoded.map((item) => Trip.fromJson(item)).toList());
+      });
+    }
+  }
+
+  Future<void> _saveTrips() async {
+    final prefs = await SharedPreferences.getInstance();
+    final String encoded = jsonEncode(_myTrips.map((trip) => trip.toJson()).toList());
+    await prefs.setString('my_trips', encoded);
+  }
 
   final List<String> _suggestedPlaces = [
     // From Travel details dataset & travel_budget
@@ -49,15 +76,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   List<String> _getTemplateItinerary(int? cluster, String dest, int days) {
-    if (cluster == null) return ["Day 1: Arrive in $dest", "Day 2: City Tour", "Day 3: Departure"];
-
     List<String> template;
     switch (cluster) {
       case 0:
         template = [
-          "Day 1: Budget Arrival & Street Food Crawl (RM 30)",
+          "Day 1: Street Food Crawl (RM 30)",
           "Day 2: Free Walking Tour & Public Parks (RM 10)",
-          "Day 3: Local Market Shopping & Departure (RM 20)",
+          "Day 3: Local Market Shopping (RM 20)",
+          "Day 4: Community Arts Center (RM 15)",
+          "Day 5: Public Beach Relaxation (RM 5)",
+          "Day 6: Historical Landmark Photo Op (RM 0)",
+          "Day 7: Local Bus Adventure (RM 10)",
         ];
         break;
       case 1:
@@ -65,23 +94,42 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           "Day 1: Private Airport Transfer & Fine Dining (RM 300)",
           "Day 2: Guided Premium City Tour & Spa (RM 500)",
           "Day 3: Luxury Shopping & Rooftop Lounge (RM 400)",
+          "Day 4: Helicopter City Tour (RM 800)",
+          "Day 5: Yacht Rental & Sunset Dinner (RM 1200)",
+          "Day 6: Michelin Star Restaurant Experience (RM 600)",
+          "Day 7: Private Beach Club Access (RM 350)",
         ];
         break;
       case 2:
         template = [
           "Day 1: Check-in & Hiking at Nearby Trails (RM 50)",
           "Day 2: Full Day Island Hopping / Adventure Park (RM 150)",
-          "Day 3: Cultural Village Visit & Departure (RM 80)",
+          "Day 3: Cultural Village Visit (RM 80)",
+          "Day 4: Museum & Local Landmark Tour (RM 60)",
+          "Day 5: Regional Food Tasting Session (RM 90)",
+          "Day 6: Botanical Garden & Picnic (RM 40)",
+          "Day 7: Souvenir Shopping at Artisan Market (RM 70)",
         ];
         break;
       default:
-        template = ["Day 1: Explore $dest", "Day 2: Sightseeing", "Day 3: Souvenirs"];
+        template = [
+          "Day 1: Arrive & Explore $dest",
+          "Day 2: Iconic Landmark Visit",
+          "Day 3: City Center Walk",
+          "Day 4: Local Park Exploration",
+          "Day 5: Shopping & Souvenirs",
+          "Day 6: Nearby Attraction Day Trip",
+          "Day 7: Departure Prep",
+        ];
     }
 
-    if (days <= 3) return template.take(days).toList();
-    List<String> fullItinerary = List.from(template);
-    for (int i = 4; i <= days; i++) {
-      fullItinerary.add("Day $i: Extra exploration in $dest (RM 50)");
+    List<String> fullItinerary = [];
+    for (int i = 1; i <= days; i++) {
+      if (i <= template.length) {
+        fullItinerary.add(template[i - 1]);
+      } else {
+        fullItinerary.add("Day $i: Extra exploration in $dest (RM 50)");
+      }
     }
     return fullItinerary;
   }
@@ -104,7 +152,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       _buildHomeScreen(),
       const CurrencyPage(),
       const SizedBox(), // Spacer for FAB
-      const Center(child: Text("History Coming Soon")),
+      _buildHistoryScreen(),
       _buildProfileScreen(),
     ];
 
@@ -144,40 +192,61 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   // --- HOME SCREEN UI ---
   Widget _buildHomeScreen() {
+    final now = DateTime.now();
+    final upcomingTrips = _myTrips.where((trip) {
+      final tripEndDate = trip.date.add(Duration(days: trip.days));
+      return !tripEndDate.isBefore(now);
+    }).toList();
+
     return Scaffold(
       appBar: AppBar(title: const Text("TripEase", style: TextStyle(fontWeight: FontWeight.bold))),
-      body: _myTrips.isEmpty
-          ? const Center(child: Text("No trips planned. Tap + to start!"))
+      body: upcomingTrips.isEmpty
+          ? const Center(child: Text("No upcoming trips. Tap + to start!"))
           : ListView.builder(
         padding: const EdgeInsets.all(12),
-        itemCount: _myTrips.length,
+        itemCount: upcomingTrips.length,
         itemBuilder: (ctx, i) => Card(
           child: ListTile(
-            onTap: () => _showTripDetails(ctx, _myTrips[i]),
+            onTap: () => _showTripDetails(ctx, upcomingTrips[i]),
             leading: const CircleAvatar(child: Icon(Icons.flight_takeoff)),
-            title: Text(_myTrips[i].destination, style: const TextStyle(fontWeight: FontWeight.bold)),
+            title: Text(
+              upcomingTrips[i].destination, 
+              style: const TextStyle(fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("${DateFormat.yMMMd().format(_myTrips[i].date)} (${_myTrips[i].days} Days)"),
-                Row(
-                  children: [
-                    Text("Budget: RM ${_myTrips[i].budget.toStringAsFixed(0)}", style: const TextStyle(color: Colors.teal, fontSize: 12, fontWeight: FontWeight.bold)),
-                    if (_myTrips[i].category != null) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: Colors.blue.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                        child: Text(_myTrips[i].category!, style: const TextStyle(color: Colors.blue, fontSize: 10, fontWeight: FontWeight.bold)),
-                      ),
-                    ],
-                  ],
+                Text("${DateFormat.yMMMd().format(upcomingTrips[i].date)} (${upcomingTrips[i].days} Days)"),
+                const SizedBox(height: 4),
+                Text(
+                  "Budget: RM ${upcomingTrips[i].budget.toStringAsFixed(0)}", 
+                  style: const TextStyle(color: Colors.teal, fontSize: 12, fontWeight: FontWeight.bold)
                 ),
+                if (upcomingTrips[i].category != null) ...[
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.withValues(alpha: 0.1), 
+                      borderRadius: BorderRadius.circular(4)
+                    ),
+                    child: Text(
+                      upcomingTrips[i].category!, 
+                      style: const TextStyle(color: Colors.blue, fontSize: 10, fontWeight: FontWeight.bold)
+                    ),
+                  ),
+                ],
               ],
             ),
             trailing: IconButton(
               icon: const Icon(Icons.delete_outline, color: Colors.red),
-              onPressed: () => _showDeleteConfirmation(ctx, i),
+              onPressed: () {
+                // Find index in original list to delete
+                final originalIndex = _myTrips.indexOf(upcomingTrips[i]);
+                _showDeleteConfirmation(ctx, originalIndex);
+              },
             ),
           ),
         ),
@@ -197,10 +266,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             child: const Text("Cancel"),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               setState(() {
                 _myTrips.removeAt(index);
               });
+              await _saveTrips();
               Navigator.pop(ctx);
             },
             child: const Text("Delete", style: TextStyle(color: Colors.red)),
@@ -409,10 +479,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         actions: [
           if (index != -1)
             TextButton(
-              onPressed: () {
+              onPressed: () async {
                 setState(() {
                   trip.itinerary.removeAt(index);
                 });
+                await _saveTrips();
                 setModalState(() {});
                 Navigator.pop(dCtx);
               },
@@ -420,7 +491,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             ),
           TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text("Cancel")),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               setState(() {
                 if (index == -1) {
                   trip.itinerary.add(controller.text);
@@ -428,6 +499,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   trip.itinerary[index] = controller.text;
                 }
               });
+              await _saveTrips();
               setModalState(() {});
               Navigator.pop(dCtx);
             },
@@ -438,26 +510,79 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
+  // --- HISTORY SCREEN UI ---
+  Widget _buildHistoryScreen() {
+    final now = DateTime.now();
+    final pastTrips = _myTrips.where((trip) {
+      final tripEndDate = trip.date.add(Duration(days: trip.days));
+      return tripEndDate.isBefore(now);
+    }).toList();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text("Travel History", style: TextStyle(fontWeight: FontWeight.bold))),
+      body: pastTrips.isEmpty
+          ? const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.history_toggle_off, size: 64, color: Colors.grey),
+                  SizedBox(height: 16),
+                  Text("No past trips yet.", style: TextStyle(color: Colors.grey)),
+                ],
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: pastTrips.length,
+              itemBuilder: (ctx, i) => Card(
+                child: ListTile(
+                  onTap: () => _showTripDetails(ctx, pastTrips[i]),
+                  leading: const CircleAvatar(
+                    backgroundColor: Colors.grey,
+                    child: Icon(Icons.check, color: Colors.white),
+                  ),
+                  title: Text(
+                    pastTrips[i].destination, 
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    "${DateFormat.yMMMd().format(pastTrips[i].date)} • ${pastTrips[i].days} Days",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                ),
+              ),
+            ),
+    );
+  }
+
   // --- PROFILE SCREEN UI ---
   Widget _buildProfileScreen() {
+    final user = FirebaseAuth.instance.currentUser;
     return Scaffold(
       appBar: AppBar(title: const Text("Profile", style: TextStyle(fontWeight: FontWeight.bold))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Center(
+          Center(
             child: Column(
               children: [
-                CircleAvatar(
+                const CircleAvatar(
                   radius: 50,
-                  child: Icon(Icons.person, size: 50),
+                  backgroundColor: Colors.teal,
+                  child: Icon(Icons.person, size: 50, color: Colors.white),
                 ),
-                SizedBox(height: 10),
-                Text("Aiman", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                Text("aiman@example.com", style: TextStyle(color: Colors.grey)),
+                const SizedBox(height: 10),
+                Text(user?.email?.split('@')[0] ?? "User", style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                Text(user?.email ?? "Not logged in", style: const TextStyle(color: Colors.grey)),
               ],
             ),
           ),
+          const SizedBox(height: 30),
+          _buildStatsRow(),
           const SizedBox(height: 30),
           const Divider(),
           ValueListenableBuilder<ThemeMode>(
@@ -486,28 +611,64 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ListTile(
             leading: const Icon(Icons.logout, color: Colors.red),
             title: const Text("Logout", style: TextStyle(color: Colors.red)),
-            onTap: () {},
+            onTap: () async {
+              await FirebaseAuth.instance.signOut();
+            },
           ),
         ],
       ),
     );
   }
 
+  Widget _buildStatsRow() {
+    final totalTrips = _myTrips.length;
+    final now = DateTime.now();
+    final countries = _myTrips.map((t) => t.destination.split(',').last.trim()).toSet().length;
+    final pastTripsCount = _myTrips.where((t) => t.date.add(Duration(days: t.days)).isBefore(now)).length;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        _statItem("Trips", totalTrips.toString()),
+        _statItem("Countries", countries.toString()),
+        _statItem("Completed", pastTripsCount.toString()),
+      ],
+    );
+  }
+
+  Widget _statItem(String label, String value) {
+    return Column(
+      children: [
+        Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.teal)),
+        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+      ],
+    );
+  }
+
   // --- ADD TRIP MODAL ---
   void _showAddTripSheet(BuildContext ctx) {
+    debugPrint("Opening New Custom Trip Modal...");
     final destCtrl = TextEditingController();
-    final daysCtrl = TextEditingController();
     final budgetCtrl = TextEditingController();
-    DateTime? pickedDate;
-    String planningMode = "Auto-Itinerary"; // Default choice
+    DateTimeRange? selectedRange;
+    
+    // 0 = User Chooses, 1 = App Suggests
+    int destinationMode = 0; 
+    bool manualItinerary = false;
+    List<String> suggestedOptions = [];
+    String? selectedSuggestion;
+    bool isFetchingSuggestions = false;
+    int? cachedCluster;
 
     showModalBottomSheet(
       context: ctx,
       isScrollControlled: true,
+      backgroundColor: Theme.of(ctx).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
       builder: (bCtx) => StatefulBuilder(
         builder: (sCtx, setModalState) => Padding(
           padding: EdgeInsets.only(
-            top: 25, 
+            top: 20, 
             left: 25, 
             right: 25, 
             bottom: MediaQuery.of(bCtx).viewInsets.bottom + 25
@@ -515,169 +676,407 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("Plan New Trip", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 15),
+                Center(
+                  child: Container(
+                    width: 50, height: 5, 
+                    decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text("Plan Your Journey", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 20),
                 
-                // Planning Mode Selector
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text("Select Planning Mode:", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
-                ),
-                RadioListTile<String>(
-                  title: const Text("App Decides Destination", style: TextStyle(fontSize: 14)),
-                  value: "Auto-Destination",
-                  groupValue: planningMode,
-                  activeColor: Colors.teal,
-                  onChanged: (val) => setModalState(() => planningMode = val!),
-                ),
-                RadioListTile<String>(
-                  title: const Text("App Plans Itinerary", style: TextStyle(fontSize: 14)),
-                  value: "Auto-Itinerary",
-                  groupValue: planningMode,
-                  activeColor: Colors.teal,
-                  onChanged: (val) => setModalState(() => planningMode = val!),
-                ),
-                RadioListTile<String>(
-                  title: const Text("Manual Planning", style: TextStyle(fontSize: 14)),
-                  value: "Manual",
-                  groupValue: planningMode,
-                  activeColor: Colors.teal,
-                  onChanged: (val) => setModalState(() => planningMode = val!),
-                ),
+                // 1. DESTINATION MODE
+                const Text("Who decides the destination?", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
                 const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.teal.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setModalState(() => destinationMode = 0),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: destinationMode == 0 ? Colors.teal : Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Center(
+                              child: Text("I'll Choose", style: TextStyle(color: destinationMode == 0 ? Colors.white : Colors.teal, fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setModalState(() => destinationMode = 1),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: destinationMode == 1 ? Colors.teal : Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Center(
+                              child: Text("App Suggests", style: TextStyle(color: destinationMode == 1 ? Colors.white : Colors.teal, fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
 
-                // Destination Field (Hidden if App Decides)
-                if (planningMode != "Auto-Destination")
+                if (destinationMode == 0)
                   Autocomplete<String>(
                     optionsBuilder: (TextEditingValue textEditingValue) {
                       if (textEditingValue.text == '') return const Iterable<String>.empty();
                       return _suggestedPlaces.where((String option) =>
                           option.toLowerCase().contains(textEditingValue.text.toLowerCase()));
                     },
-                    onSelected: (String selection) => destCtrl.text = selection,
+                    onSelected: (String selection) {
+                      destCtrl.text = selection;
+                      debugPrint("Selected destination: $selection");
+                    },
                     fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
-                      // Sync Autocomplete internal controller with our destCtrl
-                      if (destCtrl.text.isNotEmpty && controller.text.isEmpty) {
-                         controller.text = destCtrl.text;
-                      }
                       return TextField(
                         controller: controller,
                         focusNode: focusNode,
                         decoration: const InputDecoration(
-                          labelText: "Destination",
-                          hintText: "Enter any place...",
-                          prefixIcon: Icon(Icons.location_on_outlined, color: Colors.teal),
+                          labelText: "Where are we going?",
+                          hintText: "Select from official list",
+                          helperText: "Note: Only destinations in our dataset are supported.",
+                          prefixIcon: Icon(Icons.location_on, color: Colors.teal),
+                          border: OutlineInputBorder(),
                         ),
-                        onChanged: (val) => destCtrl.text = val,
+                        onChanged: (val) {
+                          destCtrl.text = val;
+                        },
                       );
                     },
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.auto_awesome, color: Colors.orange),
+                            SizedBox(width: 10),
+                            Expanded(child: Text("Smart Selection: Fill in your budget and dates first, then we'll recommend the best spots.", style: TextStyle(fontSize: 12))),
+                          ],
+                        ),
+                      ),
+                      if (suggestedOptions.isNotEmpty) ...[
+                        const SizedBox(height: 15),
+                        const Text("Select a Recommended Destination:", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: suggestedOptions.map((opt) => ChoiceChip(
+                            label: Text(opt),
+                            selected: selectedSuggestion == opt,
+                            onSelected: (selected) {
+                              setModalState(() => selectedSuggestion = selected ? opt : null);
+                            },
+                            selectedColor: Colors.teal,
+                            labelStyle: TextStyle(color: selectedSuggestion == opt ? Colors.white : Colors.black),
+                          )).toList(),
+                        ),
+                      ],
+                    ],
                   ),
                 
-                TextField(controller: daysCtrl, decoration: const InputDecoration(labelText: "Days", prefixIcon: Icon(Icons.calendar_today_outlined)), keyboardType: TextInputType.number),
-                TextField(controller: budgetCtrl, decoration: const InputDecoration(labelText: "Target Budget (RM)", prefixIcon: Icon(Icons.account_balance_wallet_outlined)), keyboardType: TextInputType.number),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(pickedDate == null ? "Select Date" : DateFormat.yMMMd().format(pickedDate!)),
-                  trailing: const Icon(Icons.calendar_month),
-                  onTap: () async {
-                    final d = await showDatePicker(context: sCtx, initialDate: DateTime.now(), firstDate: DateTime.now(), lastDate: DateTime(2030));
-                    if (d != null) setModalState(() => pickedDate = d);
+                const SizedBox(height: 20),
+                const Text("2. Trip Basics", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: budgetCtrl,
+                  decoration: const InputDecoration(
+                    labelText: "Total Budget (RM)",
+                    prefixIcon: Icon(Icons.payments, color: Colors.teal),
+                    border: OutlineInputBorder()
+                  ),
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) {
+                    if (destinationMode == 1 && suggestedOptions.isNotEmpty) {
+                      setModalState(() {
+                        suggestedOptions = [];
+                        selectedSuggestion = null;
+                        cachedCluster = null;
+                      });
+                    }
                   },
                 ),
+                const SizedBox(height: 10),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  tileColor: Colors.teal.withValues(alpha: 0.05),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(color: Colors.teal.withValues(alpha: 0.2))
+                  ),
+                  leading: const Icon(Icons.date_range, color: Colors.teal),
+                  title: Text(
+                    selectedRange == null 
+                      ? "Select Travel Dates" 
+                      : "${DateFormat.yMMMd().format(selectedRange!.start)} - ${DateFormat.yMMMd().format(selectedRange!.end)}",
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                  subtitle: selectedRange != null 
+                    ? Text("${selectedRange!.duration.inDays + 1} Days Planned", style: const TextStyle(color: Colors.teal, fontWeight: FontWeight.bold))
+                    : null,
+                  onTap: () async {
+                    final range = await showDateRangePicker(
+                      context: sCtx,
+                      firstDate: DateTime.now(),
+                      lastDate: DateTime(2030),
+                      initialDateRange: selectedRange,
+                      builder: (context, child) {
+                        return Theme(
+                          data: Theme.of(context).copyWith(
+                            colorScheme: const ColorScheme.light(
+                              primary: Colors.teal,
+                              onPrimary: Colors.white,
+                              onSurface: Colors.black,
+                            ),
+                          ),
+                          child: child!,
+                        );
+                      },
+                    );
+                    if (range != null) {
+                      setModalState(() {
+                        selectedRange = range;
+                        if (destinationMode == 1) {
+                          suggestedOptions = [];
+                          selectedSuggestion = null;
+                          cachedCluster = null;
+                        }
+                      });
+                    }
+                  },
+                ),
+                
+                if (destinationMode == 1 && suggestedOptions.isEmpty) ...[
+                  const SizedBox(height: 20),
+                  OutlinedButton.icon(
+                    onPressed: isFetchingSuggestions ? null : () async {
+                      if (budgetCtrl.text.isEmpty || selectedRange == null) {
+                        ScaffoldMessenger.of(sCtx).showSnackBar(
+                          const SnackBar(content: Text("Please enter budget and select dates first.")),
+                        );
+                        return;
+                      }
+                      
+                      setModalState(() => isFetchingSuggestions = true);
+                      
+                      final days = selectedRange!.duration.inDays + 1;
+                      final budget = double.tryParse(budgetCtrl.text) ?? 0.0;
+                      
+                      cachedCluster = await MLService.predictCluster(
+                        budget: budget,
+                        days: days,
+                        activityLevel: 2,
+                      );
+                      
+                      List<String> pool;
+                      if (cachedCluster == 0) {
+                        pool = ["Phuket, Thailand", "Bali, Indonesia", "Bangkok, Thailand", "Jakarta, Indonesia", "Yogyakarta, Indonesia", "Manali, India", "Goa, India", "Cairo, Egypt", "Vietnam"];
+                      } else if (cachedCluster == 1) {
+                        pool = ["London, UK", "New York, USA", "Paris, France", "Dubai, UAE", "Los Angeles, USA", "Santorini, Greece", "Sydney, Australia", "Tokyo, Japan"];
+                      } else {
+                        pool = ["Seoul, South Korea", "Rio de Janeiro, Brazil", "Amsterdam, Netherlands", "Barcelona, Spain", "Rome, Italy", "Cape Town, South Africa", "Auckland, New Zealand", "Portugal"];
+                      }
+                      
+                      pool.shuffle();
+                      setModalState(() {
+                        suggestedOptions = pool.take(5).toList();
+                        isFetchingSuggestions = false;
+                      });
+                    },
+                    icon: isFetchingSuggestions ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search),
+                    label: const Text("Get Recommendations"),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.teal,
+                      side: const BorderSide(color: Colors.teal),
+                      minimumSize: const Size(double.infinity, 45),
+                    ),
+                  ),
+                ],
+
+                const Divider(height: 30),
+                const Text("3. Itinerary Type", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
+                SwitchListTile(
+                  title: const Text("Plan manually?"),
+                  subtitle: const Text("Start with a blank schedule"),
+                  value: manualItinerary,
+                  activeColor: Colors.teal,
+                  onChanged: (val) => setModalState(() => manualItinerary = val),
+                ),
+
                 const SizedBox(height: 20),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.teal,
                     foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 45),
+                    minimumSize: const Size(double.infinity, 50),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: _isLoading
                       ? null
                       : () async {
-                    if (pickedDate != null && daysCtrl.text.isNotEmpty && budgetCtrl.text.isNotEmpty) {
+                    if (selectedRange != null && budgetCtrl.text.isNotEmpty) {
                       
-                      final days = int.tryParse(daysCtrl.text) ?? 1;
+                      final days = selectedRange!.duration.inDays + 1;
                       final budget = double.tryParse(budgetCtrl.text) ?? 0.0;
-                      String finalDestination = destCtrl.text;
-                      List<String> finalItinerary = [];
-                      int? cluster;
+                      String finalDestination = destinationMode == 0 ? destCtrl.text : (selectedSuggestion ?? "");
 
-                      // --- 1. HANDLE MANUAL PLANNING (SKIP ALGORITHM) ---
-                      if (planningMode == "Manual") {
+                      // Validation for user-chosen destination
+                      if (destinationMode == 0) {
                         if (finalDestination.isEmpty) {
-                          ScaffoldMessenger.of(sCtx).showSnackBar(const SnackBar(content: Text("Please enter a destination.")));
+                          ScaffoldMessenger.of(sCtx).showSnackBar(const SnackBar(content: Text("Please select a destination.")));
                           return;
                         }
-                        // Create empty day-by-day structure
-                        for (int i = 1; i <= days; i++) {
-                          finalItinerary.add("Day $i: ");
+                        if (!_suggestedPlaces.contains(finalDestination)) {
+                          ScaffoldMessenger.of(sCtx).showSnackBar(const SnackBar(content: Text("Please select a valid destination from the search suggestions."), backgroundColor: Colors.orange));
+                          return;
                         }
-                      } 
-                      // --- 2. HANDLE ML-BASED MODES ---
-                      else {
-                        // Validate destination exists for ML modes
-                        if (planningMode != "Auto-Destination") {
-                          if (finalDestination.isEmpty || !_suggestedPlaces.contains(finalDestination)) {
-                            ScaffoldMessenger.of(sCtx).showSnackBar(
-                              const SnackBar(content: Text("Please select a destination from the dataset list."), backgroundColor: Colors.orange),
-                            );
-                            return;
-                          }
+                      } else {
+                        if (finalDestination.isEmpty) {
+                          ScaffoldMessenger.of(sCtx).showSnackBar(const SnackBar(content: Text("Please select one of the recommended destinations.")));
+                          return;
                         }
-
-                        setModalState(() => _isLoading = true);
-                        
-                        // Call ML Algorithm for Clustering
-                        cluster = await MLService.predictCluster(
-                          budget: budget,
-                          days: days,
-                          activityLevel: 2,
-                        );
-
-                        // If App Decides Destination, pick based on ML cluster
-                        if (planningMode == "Auto-Destination") {
-                          List<String> pool;
-                          if (cluster == 0) {
-                            pool = ["Goa, India", "Bali, Indonesia", "Bangkok, Thailand", "Jakarta, Indonesia"];
-                          } else if (cluster == 1) {
-                            pool = ["London, UK", "New York, USA", "Paris, France", "Dubai, UAE"];
-                          } else {
-                            pool = ["Tokyo, Japan", "Seoul, South Korea", "Sydney, Australia", "Rome, Italy"];
-                          }
-                          pool.shuffle();
-                          finalDestination = pool.first;
-                        }
-
-                        // Generate generic itinerary from template
-                        finalItinerary = _getTemplateItinerary(cluster, finalDestination, days);
                       }
 
-                      // Finalize Trip Creation
-                      final category = _getCategoryName(cluster);
+                      setModalState(() => _isLoading = true);
+
+                      // 1. Show the "Thinking" Loading Screen
+                      showDialog(
+                        context: sCtx,
+                        barrierDismissible: false,
+                        builder: (loadingCtx) => AlertDialog(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                          content: const Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(height: 10),
+                              CircularProgressIndicator(color: Colors.teal, strokeWidth: 3),
+                              SizedBox(height: 25),
+                              Text(
+                                "TripEase is Thinking...",
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.teal),
+                              ),
+                              SizedBox(height: 12),
+                              Text(
+                                "Analyzing budget constraints, matching destination clusters, and generating your custom itinerary...",
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 13, color: Colors.grey, height: 1.4),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+
+                      final startTime = DateTime.now();
+
+                      // Ensure we have a cluster result (Force refresh if null)
+                      int? activeCluster = cachedCluster;
+                      if (activeCluster == null) {
+                        try {
+                          activeCluster = await MLService.predictCluster(
+                            budget: budget,
+                            days: days,
+                            activityLevel: 2,
+                          );
+                        } catch (e) {
+                          debugPrint("ML Prediction failed: $e");
+                        }
+                      }
+
+                      // Fallback logic if ML prediction still returns null
+                      if (activeCluster == null) {
+                        double perDay = budget / days;
+                        if (perDay < 150) {
+                          activeCluster = 0; // Budget
+                        } else if (perDay > 600) {
+                          activeCluster = 1; // Luxury
+                        } else {
+                          activeCluster = 2; // Moderate
+                        }
+                      }
+
+                      // Fallback logic if ML prediction still returns null
+                      if (activeCluster == null) {
+                        double perDay = budget / days;
+                        if (perDay < 150) {
+                          activeCluster = 0; // Budget
+                        } else if (perDay > 600) {
+                          activeCluster = 1; // Luxury
+                        } else {
+                          activeCluster = 2; // Moderate
+                        }
+                      }
+
+                      // Generate Details based on the result
+                      final category = _getCategoryName(activeCluster);
+                      List<String> generatedItinerary = [];
+                      if (manualItinerary) {
+                        for (int i = 1; i <= days; i++) generatedItinerary.add("Day $i: ");
+                      } else {
+                        generatedItinerary = _getTemplateItinerary(activeCluster, finalDestination, days);
+                      }
+
+                      // 2. Artificial delay based on "hardness"
+                      int waitTime = (days > 7 || budget > 5000) ? 5000 : 3000;
+                      final elapsed = DateTime.now().difference(startTime).inMilliseconds;
+                      if (elapsed < waitTime) {
+                        await Future.delayed(Duration(milliseconds: waitTime - elapsed));
+                      }
+
                       setState(() {
                         _myTrips.add(Trip(
                           destination: finalDestination,
-                          date: pickedDate!,
+                          date: selectedRange!.start,
                           days: days,
                           budget: budget,
-                          itinerary: finalItinerary,
-                          cluster: cluster,
+                          itinerary: generatedItinerary,
+                          cluster: activeCluster,
                           category: category,
                         ));
                       });
 
-                      setModalState(() => _isLoading = false);
-                      Navigator.pop(bCtx);
+                      await _saveTrips();
+
+                      setModalState(() {
+                        _isLoading = false;
+                        cachedCluster = null; // Reset for next trip
+                      });
+                      
+                      // 3. Close UI elements
+                      if (sCtx.mounted) Navigator.of(sCtx).pop(); // Close Loading Dialog
+                      if (bCtx.mounted) Navigator.of(bCtx).pop(); // Close Bottom Sheet
                     }
                   },
                   child: _isLoading
-                      ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                  )
-                      : const Text("Plan My Trip"),
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text("Create My Custom Trip", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 )
               ],
             ),
@@ -687,3 +1086,4 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 }
+

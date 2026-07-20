@@ -1,13 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:tripease/main_navigation_screen.dart';
+import 'package:tripease/login_screen.dart';
+import 'firebase_options.dart';
 
-// Global notifier for theme mode
 final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
 
-void main() => runApp(const TripEaseApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  runApp(const TripEaseApp());
+}
 
 class TripEaseApp extends StatelessWidget {
   const TripEaseApp({super.key});
+  
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
@@ -15,6 +25,7 @@ class TripEaseApp extends StatelessWidget {
       builder: (_, ThemeMode currentMode, __) {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
+          title: 'TripEase',
           theme: ThemeData(
             colorSchemeSeed: Colors.teal,
             useMaterial3: true,
@@ -26,7 +37,21 @@ class TripEaseApp extends StatelessWidget {
             brightness: Brightness.dark,
           ),
           themeMode: currentMode,
-          home: const MainNavigationScreen(),
+          
+          // The Auth Gate: Listens to login state
+          home: StreamBuilder<User?>(
+            stream: FirebaseAuth.instance.authStateChanges(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Scaffold(body: Center(child: CircularProgressIndicator()));
+              }
+              // If user is logged in, show Navigation. Otherwise, show Login.
+              if (snapshot.hasData) {
+                return const MainNavigationScreen();
+              }
+              return const LoginScreen();
+            },
+          ),
         );
       },
     );

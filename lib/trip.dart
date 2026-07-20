@@ -16,4 +16,24 @@ class Trip {
     this.cluster,
     this.category,
   });
+
+  Map<String, dynamic> toJson() => {
+    'destination': destination,
+    'date': date.toIso8601String(),
+    'days': days,
+    'budget': budget,
+    'itinerary': itinerary,
+    'cluster': cluster,
+    'category': category,
+  };
+
+  factory Trip.fromJson(Map<String, dynamic> json) => Trip(
+    destination: json['destination'],
+    date: DateTime.parse(json['date']),
+    days: json['days'],
+    budget: (json['budget'] as num).toDouble(),
+    itinerary: List<String>.from(json['itinerary']),
+    cluster: json['cluster'],
+    category: json['category'],
+  );
 }
