@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "367429250791",
+    "project_id": "tripease-24a31",
+    "storage_bucket": "tripease-24a31.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:367429250791:android:4a8be091f246d9cd3abc42",
+        "android_client_info": {
+          "package_name": "com.example.tripease"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "367429250791-f3l347kt8lta73u3gamn3vbjo7pp4ta6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.tripease",
+            "certificate_hash": "1493bb3f09d5dd8bdbd0130f44222e819e1124c4"
+          }
+        },
+        {
+          "client_id": "367429250791-ivnarn8fm3dg4akf2uu6le4bglop2q73.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAfWI7gtAMHZ5jejLCDEDnzXDTVO7gbS8A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "367429250791-ivnarn8fm3dg4akf2uu6le4bglop2q73.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
