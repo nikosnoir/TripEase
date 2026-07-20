@@ -6,6 +6,7 @@ import 'package:tripease/trip.dart';
 import 'package:tripease/main.dart';
 import 'package:tripease/service/ml_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:tripease/services/auth_service.dart';
 
 import 'currency_page.dart';
 
@@ -612,7 +613,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             leading: const Icon(Icons.logout, color: Colors.red),
             title: const Text("Logout", style: TextStyle(color: Colors.red)),
             onTap: () async {
-              await FirebaseAuth.instance.signOut();
+              // Use AuthService to sign out of both Firebase and Google
+              await AuthService().signOut();
             },
           ),
         ],
