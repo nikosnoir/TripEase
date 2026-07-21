@@ -190,6 +190,14 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                     trailing: const Icon(Icons.edit, size: 20),
                     onTap: _showEditNameDialog,
                   ),
+                  ListTile(
+                    leading: const Icon(Icons.account_box),
+                    title: const Text("User ID"),
+                    subtitle: Text(user?.uid ?? "N/A"),
+                    onLongPress: () {
+                      // Optional: copy to clipboard
+                    },
+                  ),
                   const Divider(),
                   const Padding(
                     padding: EdgeInsets.all(16.0),

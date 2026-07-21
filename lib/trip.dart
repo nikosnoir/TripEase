@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class Trip {
   String? id; // Unique ID from Firestore
   String destination;
@@ -32,15 +34,26 @@ class Trip {
     'imageUrl': imageUrl,
   };
 
-  factory Trip.fromJson(Map<String, dynamic> json, {String? docId}) => Trip(
-    id: docId,
-    destination: json['destination'],
-    date: DateTime.parse(json['date']),
-    days: json['days'],
-    budget: (json['budget'] as num).toDouble(),
-    itinerary: List<String>.from(json['itinerary']),
-    cluster: json['cluster'],
-    category: json['category'],
-    imageUrl: json['imageUrl'],
-  );
+  factory Trip.fromJson(Map<String, dynamic> json, {String? docId}) {
+    DateTime parsedDate;
+    if (json['date'] is Timestamp) {
+      parsedDate = (json['date'] as Timestamp).toDate();
+    } else if (json['date'] is String) {
+      parsedDate = DateTime.parse(json['date']);
+    } else {
+      parsedDate = DateTime.now();
+    }
+
+    return Trip(
+      id: docId,
+      destination: json['destination'] ?? 'Unknown',
+      date: parsedDate,
+      days: (json['days'] as num?)?.toInt() ?? 1,
+      budget: (json['budget'] as num?)?.toDouble() ?? 0.0,
+      itinerary: json['itinerary'] != null ? List<String>.from(json['itinerary']) : [],
+      cluster: (json['cluster'] as num?)?.toInt(),
+      category: json['category'],
+      imageUrl: json['imageUrl'],
+    );
+  }
 }

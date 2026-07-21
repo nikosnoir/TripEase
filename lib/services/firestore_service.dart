@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import '../trip.dart';
 
 class FirestoreService {
@@ -13,10 +14,18 @@ class FirestoreService {
 
   // Stream of trips for the current user
   Stream<List<Trip>> get tripsStream {
+    debugPrint("Firestore: Subscribing to stream at users/$uid/trips");
     return _tripsRef.snapshots().map((snapshot) {
+      debugPrint("Firestore: Received snapshot with ${snapshot.docs.length} documents for UID: $uid");
       return snapshot.docs.map((doc) {
-        return Trip.fromJson(doc.data() as Map<String, dynamic>, docId: doc.id);
-      }).toList();
+        try {
+          final data = doc.data() as Map<String, dynamic>;
+          return Trip.fromJson(data, docId: doc.id);
+        } catch (e) {
+          debugPrint("Firestore ERROR: Failed to parse trip ${doc.id}: $e");
+          return null;
+        }
+      }).whereType<Trip>().toList();
     });
   }
 

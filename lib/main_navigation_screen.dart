@@ -44,8 +44,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   void _listenToTrips() {
     setState(() => _isLoading = true);
+    debugPrint("DEBUG: Starting trip listener for UID: ${widget.uid}");
     _tripsSubscription?.cancel();
     _tripsSubscription = _firestoreService.tripsStream.listen((trips) {
+      debugPrint("DEBUG: Received ${trips.length} trips from Firestore Stream");
+      for (var trip in trips) {
+        debugPrint("DEBUG: Parsed Trip - ID: ${trip.id}, Dest: ${trip.destination}, Date: ${trip.date}");
+      }
       if (mounted) {
         setState(() {
           _myTrips.clear();
@@ -54,7 +59,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         });
       }
     }, onError: (error) {
-      debugPrint("Firestore Stream Error: $error");
+      debugPrint("DEBUG: Firestore Stream Error: $error");
       if (mounted) setState(() => _isLoading = false);
     });
   }
@@ -222,16 +227,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   // --- HOME SCREEN UI ---
   Widget _buildHomeScreen() {
     final now = DateTime.now();
+    // Use a more lenient filter to ensure trips starting today are visible
     final upcomingTrips = _myTrips.where((trip) {
       final tripEndDate = trip.date.add(Duration(days: trip.days));
-      return !tripEndDate.isBefore(now);
+      return tripEndDate.isAfter(now.subtract(const Duration(days: 1)));
     }).toList();
+
+    debugPrint("DEBUG: Home Screen Build - Total trips: ${_myTrips.length}, Upcoming trips: ${upcomingTrips.length}");
 
     return Scaffold(
       appBar: AppBar(title: const Text("TripEase", style: TextStyle(fontWeight: FontWeight.bold))),
-      body: upcomingTrips.isEmpty
-          ? const Center(child: Text("No upcoming trips. Tap + to start!"))
-          : ListView.builder(
+      body: _isLoading 
+          ? const Center(child: CircularProgressIndicator())
+          : upcomingTrips.isEmpty
+              ? const Center(child: Text("No upcoming trips. Tap + to start!"))
+              : ListView.builder(
         padding: const EdgeInsets.all(12),
         itemCount: upcomingTrips.length,
         itemBuilder: (ctx, i) => TweenAnimationBuilder<double>(
@@ -260,7 +270,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                           image: NetworkImage(upcomingTrips[i].imageUrl!),
                           fit: BoxFit.cover,
                           colorFilter: ColorFilter.mode(
-                            Colors.black.withOpacity(0.4),
+                            Colors.black.withValues(alpha: 0.4),
                             BlendMode.darken,
                           ),
                         )
@@ -423,24 +433,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                       builder: (context, snapshot) {
                         if (snapshot.connectionState == ConnectionState.waiting) {
                           return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8.0),
-                            child: LinearProgressIndicator(
-                              backgroundColor: Colors.green.withOpacity(0.1),
-                              color: Colors.green,
-                            ),
-                          );
-                        }
-                        if (snapshot.hasData) {
-                          final data = snapshot.data!;
-                          final bool isDark = Theme.of(ctx).brightness == Brightness.dark;
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 16),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.green.withOpacity(isDark ? 0.2 : 0.1),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.green.withOpacity(0.3)),
-                            ),
+                                padding: const EdgeInsets.symmetric(vertical: 8.0),
+                                child: LinearProgressIndicator(
+                                  backgroundColor: Colors.green.withValues(alpha: 0.1),
+                                  color: Colors.green,
+                                ),
+                              );
+                            }
+                            if (snapshot.hasData) {
+                              final data = snapshot.data!;
+                              final bool isDark = Theme.of(ctx).brightness == Brightness.dark;
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 16),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.green.withValues(alpha: isDark ? 0.2 : 0.1),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
+                                ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -475,8 +485,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: (data['suitability'] as String).contains('Caution') 
-                                      ? Colors.orange.withOpacity(0.2) 
-                                      : Colors.green.withOpacity(0.2),
+                                      ? Colors.orange.withValues(alpha: 0.2) 
+                                      : Colors.green.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
@@ -501,9 +511,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1E88E5).withOpacity(0.05),
+                        color: const Color(0xFF1E88E5).withValues(alpha: 0.05),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF1E88E5).withOpacity(0.2)),
+                        border: Border.all(color: const Color(0xFF1E88E5).withValues(alpha: 0.2)),
                       ),
                       child: Column(
                         children: [
@@ -545,10 +555,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                       padding: const EdgeInsets.all(8),
                                       decoration: BoxDecoration(
                                         color: Theme.of(context).brightness == Brightness.dark 
-                                            ? Colors.white.withOpacity(0.1) 
+                                            ? Colors.white.withValues(alpha: 0.1) 
                                             : Colors.white,
                                         borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: const Color(0xFF1E88E5).withOpacity(0.1)),
+                                        border: Border.all(color: const Color(0xFF1E88E5).withValues(alpha: 0.1)),
                                       ),
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -589,7 +599,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                     const SizedBox(height: 12),
                                     LinearProgressIndicator(
                                       value: trip.budget > 0 ? (_calculateTotalSpent(trip.itinerary) / trip.budget).clamp(0, 1) : 0,
-                                      backgroundColor: const Color(0xFF1E88E5).withOpacity(0.1),
+                                      backgroundColor: const Color(0xFF1E88E5).withValues(alpha: 0.1),
                                       color: const Color(0xFF1E88E5),
                                       borderRadius: BorderRadius.circular(10),
                                     ),
@@ -643,50 +653,86 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         )
                       )
                     else
-                      ...trip.itinerary.asMap().entries.map((entry) {
-                        final index = entry.key;
-                        final rawLine = entry.value;
-                        final isDayHeader = rawLine.startsWith('Day');
-                        final isDark = Theme.of(ctx).brightness == Brightness.dark;
-                        
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: isDayHeader ? 14 : 10
-                          ),
-                          decoration: BoxDecoration(
-                            color: isDayHeader 
-                                ? const Color(0xFF1E88E5).withOpacity(isDark ? 0.2 : 0.1) 
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                            border: isDayHeader
-                                ? Border.all(color: const Color(0xFF1E88E5).withOpacity(0.3))
-                                : Border.all(color: Colors.grey.withOpacity(isDark ? 0.2 : 0.1)),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  rawLine,
-                                  style: TextStyle(
-                                    fontSize: isDayHeader ? 16 : 14,
-                                    height: 1.5,
-                                    fontWeight: isDayHeader ? FontWeight.bold : FontWeight.w400,
-                                    color: isDayHeader 
-                                        ? (isDark ? Colors.blue[200] : Colors.blue[900])
-                                        : (isDark ? Colors.white : Colors.black87),
+                      ...(() {
+                        List<Widget> dayWidgets = [];
+                        String? currentDay;
+                        List<Widget> dayActivities = [];
+                        final bool isDark = Theme.of(ctx).brightness == Brightness.dark;
+
+                        void addDayGroup() {
+                          if (currentDay == null && dayActivities.isEmpty) return;
+                          
+                          dayWidgets.add(
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              decoration: BoxDecoration(
+                                color: isDark ? Colors.blue.withValues(alpha: 0.05) : Colors.blue.withValues(alpha: 0.02),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.blue.withValues(alpha: 0.1)),
+                              ),
+                              child: Theme(
+                                data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
+                                child: ExpansionTile(
+                                  initiallyExpanded: true,
+                                  title: Text(
+                                    currentDay ?? "General Activities",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: isDark ? Colors.blue[200] : Colors.blue[800],
+                                    ),
                                   ),
+                                  childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                                  children: dayActivities.isEmpty 
+                                    ? [const Padding(padding: EdgeInsets.all(8), child: Text("No activities added", style: TextStyle(color: Colors.grey, fontSize: 12)))]
+                                    : dayActivities,
                                 ),
                               ),
-                              IconButton(
-                                icon: Icon(Icons.edit, size: 16, color: isDark ? Colors.white60 : Colors.grey),
-                                onPressed: () => _editActivity(ctx, trip, index, setModalState),
+                            ),
+                          );
+                          dayActivities = [];
+                          currentDay = null;
+                        }
+
+                        for (int i = 0; i < trip.itinerary.length; i++) {
+                          final line = trip.itinerary[i];
+                          if (line.startsWith('Day ')) {
+                            addDayGroup();
+                            currentDay = line;
+                          } else {
+                            final currentIndex = i;
+                            dayActivities.add(
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 6),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        line,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: isDark ? Colors.white : Colors.black87,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: Icon(Icons.edit, size: 14, color: isDark ? Colors.white60 : Colors.grey),
+                                      onPressed: () => _editActivity(ctx, trip, currentIndex, setModalState),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
+                            );
+                          }
+                        }
+                        addDayGroup();
+                        return dayWidgets;
+                      })(),
                   ],
                 ),
               ),
@@ -832,8 +878,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : Colors.grey
                       )
                     ),
-                    const SizedBox(height: 5),
-                    // UID removed
+                    const SizedBox(height: 30),
                   ],
                 ),
               ),
