@@ -9,6 +9,7 @@ import 'package:tripease/account_settings_screen.dart';
 import 'package:tripease/services/auth_service.dart';
 import 'package:tripease/service/image_service.dart';
 import 'package:tripease/services/firestore_service.dart';
+import 'package:tripease/service/travel_info_service.dart';
 
 import 'currency_page.dart';
 
@@ -416,6 +417,86 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                       ),
                     ],
                     const SizedBox(height: 16),
+                    // Live Insights Section
+                    FutureBuilder<Map<String, dynamic>>(
+                      future: TravelInfoService.getDestinationInsights(trip.destination, trip.date),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8.0),
+                            child: LinearProgressIndicator(
+                              backgroundColor: Colors.green.withOpacity(0.1),
+                              color: Colors.green,
+                            ),
+                          );
+                        }
+                        if (snapshot.hasData) {
+                          final data = snapshot.data!;
+                          final bool isDark = Theme.of(ctx).brightness == Brightness.dark;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.green.withOpacity(isDark ? 0.2 : 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Colors.green.withOpacity(0.3)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(Icons.tips_and_updates_outlined, color: isDark ? Colors.green[300] : Colors.green[700], size: 20),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      "Live Insights",
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: isDark ? Colors.green[300] : Colors.green[700],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                if (data['temp'] != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    child: Text(
+                                      "Weather: ${data['temp'].toStringAsFixed(1)}°C - ${data['condition']}",
+                                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black87),
+                                    ),
+                                  ),
+                                Text(
+                                  "Season: ${data['advice']}",
+                                  style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black87),
+                                ),
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: (data['suitability'] as String).contains('Caution') 
+                                      ? Colors.orange.withOpacity(0.2) 
+                                      : Colors.green.withOpacity(0.2),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    data['suitability'],
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: (data['suitability'] as String).contains('Caution') 
+                                        ? Colors.orange[300] 
+                                        : (isDark ? Colors.green[200] : Colors.green[800]),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      },
+                    ),
                     // Budget Summary Card
                     Container(
                       padding: const EdgeInsets.all(16),
