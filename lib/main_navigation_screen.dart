@@ -5,6 +5,7 @@ import 'package:tripease/trip.dart';
 import 'package:tripease/main.dart';
 import 'package:tripease/service/ml_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:tripease/account_settings_screen.dart';
 import 'package:tripease/services/auth_service.dart';
 import 'package:tripease/services/firestore_service.dart';
 
@@ -170,10 +171,16 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     ];
 
     return Scaffold(
-      body: _screens[_currentIndex],
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: KeyedSubtree(
+          key: ValueKey(_currentIndex),
+          child: _screens[_currentIndex],
+        ),
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddTripSheet(context),
-        backgroundColor: Colors.teal,
+        backgroundColor: const Color(0xFF1E88E5),
         shape: const CircleBorder(),
         child: const Icon(Icons.add, color: Colors.white, size: 30),
       ),
@@ -198,7 +205,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   Widget _navIcon(IconData icon, int index) {
     return IconButton(
-      icon: Icon(icon, color: _currentIndex == index ? Colors.teal : Colors.grey),
+      icon: Icon(icon, color: _currentIndex == index ? const Color(0xFF1E88E5) : Colors.grey),
       onPressed: () => setState(() => _currentIndex = index),
     );
   }
@@ -218,46 +225,59 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           : ListView.builder(
         padding: const EdgeInsets.all(12),
         itemCount: upcomingTrips.length,
-        itemBuilder: (ctx, i) => Card(
-          child: ListTile(
-            onTap: () => _showTripDetails(ctx, upcomingTrips[i]),
-            leading: const CircleAvatar(child: Icon(Icons.flight_takeoff)),
-            title: Text(
-              upcomingTrips[i].destination, 
-              style: const TextStyle(fontWeight: FontWeight.bold),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text("${DateFormat.yMMMd().format(upcomingTrips[i].date)} (${upcomingTrips[i].days} Days)"),
-                const SizedBox(height: 4),
-                Text(
-                  "Budget: RM ${upcomingTrips[i].budget.toStringAsFixed(0)}", 
-                  style: const TextStyle(color: Colors.teal, fontSize: 12, fontWeight: FontWeight.bold)
-                ),
-                if (upcomingTrips[i].category != null) ...[
+        itemBuilder: (ctx, i) => TweenAnimationBuilder<double>(
+          duration: Duration(milliseconds: 400 + (i * 100)),
+          tween: Tween(begin: 0.0, end: 1.0),
+          builder: (context, value, child) {
+            return Opacity(
+              opacity: value,
+              child: Transform.translate(
+                offset: Offset(0, 20 * (1 - value)),
+                child: child,
+              ),
+            );
+          },
+          child: Card(
+            child: ListTile(
+              onTap: () => _showTripDetails(ctx, upcomingTrips[i]),
+              leading: const CircleAvatar(child: Icon(Icons.flight_takeoff)),
+              title: Text(
+                upcomingTrips[i].destination, 
+                style: const TextStyle(fontWeight: FontWeight.bold),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text("${DateFormat.yMMMd().format(upcomingTrips[i].date)} (${upcomingTrips[i].days} Days)"),
                   const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.blue.withValues(alpha: 0.1), 
-                      borderRadius: BorderRadius.circular(4)
-                    ),
-                    child: Text(
-                      upcomingTrips[i].category!, 
-                      style: const TextStyle(color: Colors.blue, fontSize: 10, fontWeight: FontWeight.bold)
-                    ),
+                  Text(
+                    "Budget: RM ${upcomingTrips[i].budget.toStringAsFixed(0)}", 
+                    style: const TextStyle(color: Color(0xFF1E88E5), fontSize: 12, fontWeight: FontWeight.bold)
                   ),
+                  if (upcomingTrips[i].category != null) ...[
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withOpacity(0.1), 
+                        borderRadius: BorderRadius.circular(4)
+                      ),
+                      child: Text(
+                        upcomingTrips[i].category!, 
+                        style: const TextStyle(color: Colors.blue, fontSize: 10, fontWeight: FontWeight.bold)
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete_outline, color: Colors.red),
-              onPressed: () {
-                _showDeleteConfirmation(ctx, upcomingTrips[i]);
-              },
+              ),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                onPressed: () {
+                  _showDeleteConfirmation(ctx, upcomingTrips[i]);
+                },
+              ),
             ),
           ),
         ),
@@ -317,7 +337,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   controller: scrollController,
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                   children: [
-                    Text(trip.destination, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.teal)),
+                    Text(trip.destination, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF1E88E5))),
                     const SizedBox(height: 8),
                     Text(
                       "${DateFormat.yMMMd().format(trip.date)} • ${trip.days} Days",
@@ -335,9 +355,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.teal.withValues(alpha: 0.05),
+                        color: const Color(0xFF1E88E5).withOpacity(0.05),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.teal.withValues(alpha: 0.2)),
+                        border: Border.all(color: const Color(0xFF1E88E5).withOpacity(0.2)),
                       ),
                       child: Column(
                         children: [
@@ -356,7 +376,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                           const Divider(height: 24),
                           Row(
                             children: [
-                              const Icon(Icons.account_balance_wallet, color: Colors.teal),
+                              const Icon(Icons.account_balance_wallet, color: Color(0xFF1E88E5)),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
@@ -369,7 +389,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                       decoration: BoxDecoration(
                                         color: Colors.white,
                                         borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: Colors.teal.withValues(alpha: 0.1)),
+                                        border: Border.all(color: const Color(0xFF1E88E5).withOpacity(0.1)),
                                       ),
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -380,7 +400,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                                 child: Text("Recommended for Hotels:", style: TextStyle(fontSize: 12)),
                                               ),
                                               const SizedBox(width: 4),
-                                              Text("RM ${(trip.budget * 0.6).toStringAsFixed(2)}", style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
+                                              Text("RM ${(trip.budget * 0.6).toStringAsFixed(2)}", style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1E88E5))),
                                             ],
                                           ),
                                           const SizedBox(height: 4),
@@ -394,14 +414,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                     const SizedBox(height: 12),
                                     LinearProgressIndicator(
                                       value: trip.budget > 0 ? (_calculateTotalSpent(trip.itinerary) / trip.budget).clamp(0, 1) : 0,
-                                      backgroundColor: Colors.teal.withValues(alpha: 0.1),
-                                      color: Colors.teal,
+                                      backgroundColor: const Color(0xFF1E88E5).withOpacity(0.1),
+                                      color: const Color(0xFF1E88E5),
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
                                       "Activities Cost: RM ${_calculateTotalSpent(trip.itinerary).toStringAsFixed(2)} / RM ${trip.budget.toStringAsFixed(2)}",
-                                      style: TextStyle(color: Colors.teal[700], fontSize: 13, fontWeight: FontWeight.w500),
+                                      style: TextStyle(color: Colors.blue[700], fontSize: 13, fontWeight: FontWeight.w500),
                                     ),
                                   ],
                                 ),
@@ -438,11 +458,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                               vertical: isDayHeader ? 14 : 10
                           ),
                           decoration: BoxDecoration(
-                            color: isDayHeader ? Colors.teal.withValues(alpha: 0.1) : Colors.transparent,
+                            color: isDayHeader ? const Color(0xFF1E88E5).withOpacity(0.1) : Colors.transparent,
                             borderRadius: BorderRadius.circular(10),
                             border: isDayHeader
-                                ? Border.all(color: Colors.teal.withValues(alpha: 0.3))
-                                : Border.all(color: Colors.grey.withValues(alpha: 0.1)),
+                                ? Border.all(color: const Color(0xFF1E88E5).withOpacity(0.3))
+                                : Border.all(color: Colors.grey.withOpacity(0.1)),
                           ),
                           child: Row(
                             children: [
@@ -453,7 +473,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                     fontSize: isDayHeader ? 16 : 14,
                                     height: 1.5,
                                     fontWeight: isDayHeader ? FontWeight.bold : FontWeight.w400,
-                                    color: isDayHeader ? Colors.teal[900] : null,
+                                    color: isDayHeader ? Colors.blue[900] : null,
                                   ),
                                 ),
                               ),
@@ -572,154 +592,158 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   // --- PROFILE SCREEN UI ---
   Widget _buildProfileScreen() {
-    final user = FirebaseAuth.instance.currentUser;
-    return Scaffold(
-      appBar: AppBar(title: const Text("Profile", style: TextStyle(fontWeight: FontWeight.bold))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Center(
-            child: Column(
-              children: [
-                const CircleAvatar(
-                  radius: 50,
-                  backgroundColor: Colors.teal,
-                  child: Icon(Icons.person, size: 50, color: Colors.white),
-                ),
-                const SizedBox(height: 10),
-                Text(user?.email?.split('@')[0] ?? "User", style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                Text(user?.email ?? "Not logged in", style: const TextStyle(color: Colors.grey)),
-                const SizedBox(height: 5),
-                Text("UID: ${widget.uid}", style: const TextStyle(color: Colors.grey, fontSize: 10)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 30),
-          _buildStatsRow(),
-          const SizedBox(height: 30),
-          const Divider(),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8.0),
-            child: Text("General", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ),
-          ValueListenableBuilder<ThemeMode>(
-            valueListenable: themeNotifier,
-            builder: (context, currentMode, child) {
-              IconData themeIcon = Icons.brightness_auto;
-              String themeText = "System Default";
-              if (currentMode == ThemeMode.light) {
-                themeIcon = Icons.light_mode;
-                themeText = "Light Mode";
-              } else if (currentMode == ThemeMode.dark) {
-                themeIcon = Icons.dark_mode;
-                themeText = "Dark Mode";
-              }
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.userChanges(),
+      initialData: FirebaseAuth.instance.currentUser,
+      builder: (context, snapshot) {
+        final user = snapshot.data;
+        // Check for non-empty display name
+        final String displayName = (user?.displayName != null && user!.displayName!.trim().isNotEmpty)
+            ? user.displayName!
+            : (user?.email?.split('@')[0] ?? "User");
 
-              return ListTile(
-                leading: Icon(themeIcon),
-                title: const Text("Appearance"),
-                subtitle: Text(themeText),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  showDialog(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: const Text("Choose Theme"),
-                      content: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          RadioListTile<ThemeMode>(
-                            title: const Text("Light Mode"),
-                            secondary: const Icon(Icons.light_mode),
-                            value: ThemeMode.light,
-                            groupValue: currentMode,
-                            onChanged: (val) {
-                              themeNotifier.value = val!;
-                              Navigator.pop(context);
-                            },
-                          ),
-                          RadioListTile<ThemeMode>(
-                            title: const Text("Dark Mode"),
-                            secondary: const Icon(Icons.dark_mode),
-                            value: ThemeMode.dark,
-                            groupValue: currentMode,
-                            onChanged: (val) {
-                              themeNotifier.value = val!;
-                              Navigator.pop(context);
-                            },
-                          ),
-                          RadioListTile<ThemeMode>(
-                            title: const Text("System Default"),
-                            secondary: const Icon(Icons.brightness_auto),
-                            value: ThemeMode.system,
-                            groupValue: currentMode,
-                            onChanged: (val) {
-                              themeNotifier.value = val!;
-                              Navigator.pop(context);
-                            },
-                          ),
-                        ],
-                      ),
+        return Scaffold(
+          appBar: AppBar(title: const Text("Profile", style: TextStyle(fontWeight: FontWeight.bold))),
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Center(
+                child: Column(
+                  children: [
+                    const CircleAvatar(
+                      radius: 50,
+                      backgroundColor: Color(0xFF1E88E5),
+                      child: Icon(Icons.person, size: 50, color: Colors.white),
                     ),
-                  );
-                },
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.manage_accounts),
-            title: const Text("Account Settings"),
-            onTap: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text("Account Settings"),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ListTile(
-                        leading: const Icon(Icons.delete_forever, color: Colors.red),
-                        title: const Text("Delete Account", style: TextStyle(color: Colors.red)),
-                        subtitle: const Text("Permanently remove all your data"),
-                        onTap: () {
-                          Navigator.pop(context); // Close settings dialog
-                          _showDeleteAccountConfirmation(context);
-                        },
-                      ),
-                    ],
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text("Close"),
+                    const SizedBox(height: 10),
+                    Text(
+                      displayName,
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)
                     ),
+                    Text(user?.email ?? "Not logged in", style: const TextStyle(color: Colors.grey)),
+                    const SizedBox(height: 5),
+                    // UID removed
                   ],
                 ),
-              );
-            },
+              ),
+              const SizedBox(height: 30),
+              _buildStatsRow(),
+              const SizedBox(height: 30),
+              const Divider(),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8.0),
+                child: Text("General", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+              ValueListenableBuilder<ThemeMode>(
+                valueListenable: themeNotifier,
+                builder: (context, currentMode, child) {
+                  IconData themeIcon = Icons.brightness_auto;
+                  String themeText = "System Default";
+                  if (currentMode == ThemeMode.light) {
+                    themeIcon = Icons.light_mode;
+                    themeText = "Light Mode";
+                  } else if (currentMode == ThemeMode.dark) {
+                    themeIcon = Icons.dark_mode;
+                    themeText = "Dark Mode";
+                  }
+
+                  return ListTile(
+                    leading: Icon(themeIcon),
+                    title: const Text("Appearance"),
+                    subtitle: Text(themeText),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: const Text("Choose Theme"),
+                          content: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              RadioListTile<ThemeMode>(
+                                title: const Text("Light Mode"),
+                                secondary: const Icon(Icons.light_mode),
+                                value: ThemeMode.light,
+                                groupValue: currentMode,
+                                onChanged: (val) {
+                                  themeNotifier.value = val!;
+                                  Navigator.pop(context);
+                                },
+                              ),
+                              RadioListTile<ThemeMode>(
+                                title: const Text("Dark Mode"),
+                                secondary: const Icon(Icons.dark_mode),
+                                value: ThemeMode.dark,
+                                groupValue: currentMode,
+                                onChanged: (val) {
+                                  themeNotifier.value = val!;
+                                  Navigator.pop(context);
+                                },
+                              ),
+                              RadioListTile<ThemeMode>(
+                                title: const Text("System Default"),
+                                secondary: const Icon(Icons.brightness_auto),
+                                value: ThemeMode.system,
+                                groupValue: currentMode,
+                                onChanged: (val) {
+                                  themeNotifier.value = val!;
+                                  Navigator.pop(context);
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.manage_accounts),
+                title: const Text("Account Settings"),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const AccountSettingsScreen()),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.help_outline),
+                title: const Text("Help & Support"),
+                onTap: () {},
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.logout, color: Colors.red),
+                title: const Text("Logout", style: TextStyle(color: Colors.red)),
+                onTap: _showLogoutConfirmation,
+              ),
+            ],
           ),
-          ListTile(
-            leading: const Icon(Icons.help_outline),
-            title: const Text("Help & Support"),
-            onTap: () {},
+        );
+      }
+    );
+  }
+
+  void _showLogoutConfirmation() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Logout"),
+        content: const Text("Are you sure you want to logout?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
           ),
-          const Divider(),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-            child: Text("Danger Zone", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.red)),
-          ),
-          ListTile(
-            leading: const Icon(Icons.delete_forever, color: Colors.red),
-            title: const Text("Delete Account", style: TextStyle(color: Colors.red)),
-            subtitle: const Text("This cannot be undone"),
-            onTap: () => _showDeleteAccountConfirmation(context),
-          ),
-          ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text("Logout", style: TextStyle(color: Colors.red)),
-            onTap: () async {
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () async {
+              Navigator.pop(ctx);
               await AuthService().signOut();
             },
+            child: const Text("Logout", style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -745,79 +769,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Widget _statItem(String label, String value) {
     return Column(
       children: [
-        Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.teal)),
+        Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1E88E5))),
         Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
       ],
-    );
-  }
-
-  void _showDeleteAccountConfirmation(BuildContext context) {
-    final reasonController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("Permanently Delete Account?"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              "This will delete all your trips, settings, and profile information. "
-              "This action is permanent and cannot be undone."
-            ),
-            const SizedBox(height: 16),
-            const Text("Help us improve: Why are you leaving? (Optional)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            TextField(
-              controller: reasonController,
-              decoration: const InputDecoration(
-                hintText: "e.g. Too expensive, missing features...",
-                border: OutlineInputBorder(),
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              ),
-              maxLines: 2,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () async {
-              final reason = reasonController.text.trim();
-              Navigator.pop(ctx); // Close confirmation
-              
-              // Show a loading overlay
-              showDialog(
-                context: context,
-                barrierDismissible: false,
-                builder: (loadingCtx) => const Center(child: CircularProgressIndicator()),
-              );
-
-              try {
-                await AuthService().deleteAccount(reason: reason.isNotEmpty ? reason : null);
-                if (context.mounted) {
-                  Navigator.pop(context); // Remove loading
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Account deleted successfully"))
-                  );
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  Navigator.pop(context); // Remove loading
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text("Error: $e"))
-                  );
-                }
-              }
-            },
-            child: const Text("Delete Everything", style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
     );
   }
 
@@ -865,12 +819,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 const SizedBox(height: 20),
                 
                 // 1. DESTINATION MODE
-                const Text("Who decides the destination?", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
+                const Text("Who decides the destination?", style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1E88E5))),
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: Colors.teal.withValues(alpha: 0.1),
+                    color: const Color(0xFF1E88E5).withOpacity(0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -881,11 +835,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             decoration: BoxDecoration(
-                              color: destinationMode == 0 ? Colors.teal : Colors.transparent,
+                              color: destinationMode == 0 ? const Color(0xFF1E88E5) : Colors.transparent,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Center(
-                              child: Text("I'll Choose", style: TextStyle(color: destinationMode == 0 ? Colors.white : Colors.teal, fontWeight: FontWeight.bold)),
+                              child: Text("I'll Choose", style: TextStyle(color: destinationMode == 0 ? Colors.white : const Color(0xFF1E88E5), fontWeight: FontWeight.bold)),
                             ),
                           ),
                         ),
@@ -896,11 +850,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             decoration: BoxDecoration(
-                              color: destinationMode == 1 ? Colors.teal : Colors.transparent,
+                              color: destinationMode == 1 ? const Color(0xFF1E88E5) : Colors.transparent,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Center(
-                              child: Text("App Suggests", style: TextStyle(color: destinationMode == 1 ? Colors.white : Colors.teal, fontWeight: FontWeight.bold)),
+                              child: Text("App Suggests", style: TextStyle(color: destinationMode == 1 ? Colors.white : const Color(0xFF1E88E5), fontWeight: FontWeight.bold)),
                             ),
                           ),
                         ),
@@ -929,7 +883,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                           labelText: "Where are we going?",
                           hintText: "Select from official list",
                           helperText: "Note: Only destinations in our dataset are supported.",
-                          prefixIcon: Icon(Icons.location_on, color: Colors.teal),
+                          prefixIcon: Icon(Icons.location_on, color: Color(0xFF1E88E5)),
                           border: OutlineInputBorder(),
                         ),
                         onChanged: (val) {
@@ -946,9 +900,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(15),
                         decoration: BoxDecoration(
-                          color: Colors.orange.withValues(alpha: 0.1),
+                          color: Colors.orange.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+                          border: Border.all(color: Colors.orange.withOpacity(0.3)),
                         ),
                         child: const Row(
                           children: [
@@ -971,7 +925,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                             onSelected: (selected) {
                               setModalState(() => selectedSuggestion = selected ? opt : null);
                             },
-                            selectedColor: Colors.teal,
+                            selectedColor: const Color(0xFF1E88E5),
                             labelStyle: TextStyle(color: selectedSuggestion == opt ? Colors.white : Colors.black),
                           )).toList(),
                         ),
@@ -980,13 +934,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   ),
                 
                 const SizedBox(height: 20),
-                const Text("2. Trip Basics", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
+                const Text("2. Trip Basics", style: TextStyle(fontWeight: FontWeight.bold, color: const Color(0xFF1E88E5))),
                 const SizedBox(height: 10),
                 TextField(
                   controller: budgetCtrl,
                   decoration: const InputDecoration(
                     labelText: "Total Budget (RM)",
-                    prefixIcon: Icon(Icons.payments, color: Colors.teal),
+                    prefixIcon: Icon(Icons.payments, color: Color(0xFF1E88E5)),
                     border: OutlineInputBorder()
                   ),
                   keyboardType: TextInputType.number,
@@ -1003,12 +957,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 const SizedBox(height: 10),
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  tileColor: Colors.teal.withValues(alpha: 0.05),
+                  tileColor: const Color(0xFF1E88E5).withOpacity(0.05),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(color: Colors.teal.withValues(alpha: 0.2))
+                    side: BorderSide(color: const Color(0xFF1E88E5).withOpacity(0.2))
                   ),
-                  leading: const Icon(Icons.date_range, color: Colors.teal),
+                  leading: const Icon(Icons.date_range, color: Color(0xFF1E88E5)),
                   title: Text(
                     selectedRange == null 
                       ? "Select Travel Dates" 
@@ -1016,7 +970,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     style: const TextStyle(fontSize: 14),
                   ),
                   subtitle: selectedRange != null 
-                    ? Text("${selectedRange!.duration.inDays + 1} Days Planned", style: const TextStyle(color: Colors.teal, fontWeight: FontWeight.bold))
+                    ? Text("${selectedRange!.duration.inDays + 1} Days Planned", style: const TextStyle(color: Color(0xFF1E88E5), fontWeight: FontWeight.bold))
                     : null,
                   onTap: () async {
                     final range = await showDateRangePicker(
@@ -1032,7 +986,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                           return Theme(
                             data: Theme.of(context).copyWith(
                               colorScheme: const ColorScheme.light(
-                                primary: Colors.teal,
+                                primary: Color(0xFF1E88E5),
                                 onPrimary: Colors.white,
                                 onSurface: Colors.black,
                               ),
@@ -1044,7 +998,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         return Theme(
                           data: ThemeData.dark(useMaterial3: true).copyWith(
                             colorScheme: const ColorScheme.dark(
-                              primary: Colors.tealAccent,
+                              primary: Color(0xFF64B5F6),
                               onPrimary: Colors.black,
                               surface: Color(0xFF121212),
                               onSurface: Colors.white,
@@ -1137,27 +1091,27 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     icon: isFetchingSuggestions ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search),
                     label: const Text("Get Recommendations"),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.teal,
-                      side: const BorderSide(color: Colors.teal),
+                      foregroundColor: const Color(0xFF1E88E5),
+                      side: const BorderSide(color: Color(0xFF1E88E5)),
                       minimumSize: const Size(double.infinity, 45),
                     ),
                   ),
                 ],
 
                 const Divider(height: 30),
-                const Text("3. Itinerary Type", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
+                const Text("3. Itinerary Type", style: TextStyle(fontWeight: FontWeight.bold, color: const Color(0xFF1E88E5))),
                 SwitchListTile(
                   title: const Text("Plan manually?"),
                   subtitle: const Text("Start with a blank schedule"),
                   value: manualItinerary,
-                  activeColor: Colors.teal,
+                  activeColor: const Color(0xFF1E88E5),
                   onChanged: (val) => setModalState(() => manualItinerary = val),
                 ),
 
                 const SizedBox(height: 20),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.teal,
+                    backgroundColor: const Color(0xFF1E88E5),
                     foregroundColor: Colors.white,
                     minimumSize: const Size(double.infinity, 50),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1200,11 +1154,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               SizedBox(height: 10),
-                              CircularProgressIndicator(color: Colors.teal, strokeWidth: 3),
+                              CircularProgressIndicator(color: Color(0xFF1E88E5), strokeWidth: 3),
                               SizedBox(height: 25),
                               Text(
                                 "TripEase is Thinking...",
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.teal),
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF1E88E5)),
                               ),
                               SizedBox(height: 12),
                               Text(

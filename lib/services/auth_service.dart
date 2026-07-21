@@ -85,6 +85,28 @@ class AuthService {
     }
   }
 
+  // Send Password Reset Email
+  Future<void> sendPasswordResetEmail(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // Update Display Name
+  Future<void> updateDisplayName(String name) async {
+    try {
+      final user = _auth.currentUser;
+      if (user != null) {
+        await user.updateDisplayName(name);
+        await user.reload();
+      }
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   // Delete Account
   Future<void> deleteAccount({String? reason}) async {
     final user = _auth.currentUser;

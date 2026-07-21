@@ -64,7 +64,7 @@ class _CurrencyPageState extends State<CurrencyPage> {
                 
                 // FUNCTIONAL SWAP BUTTON
                 IconButton(
-                  icon: const Icon(Icons.sync_alt, color: Colors.teal, size: 30),
+                  icon: const Icon(Icons.sync_alt, color: Color(0xFF1E88E5), size: 30),
                   onPressed: _swapCurrencies,
                 ),
                 
@@ -75,7 +75,7 @@ class _CurrencyPageState extends State<CurrencyPage> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(25),
-              decoration: BoxDecoration(color: Colors.teal.shade50, borderRadius: BorderRadius.circular(15)),
+              decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(15)),
               child: Column(
                 children: [
                   const Text("Result"),
@@ -83,7 +83,7 @@ class _CurrencyPageState extends State<CurrencyPage> {
                   _isLoading 
                     ? const CircularProgressIndicator() 
                     : Text("${(_inputAmount * _rate).toStringAsFixed(2)} $_to", 
-                        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.teal)),
+                        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Color(0xFF1E88E5))),
                   Text("1 $_from = ${_rate.toStringAsFixed(4)} $_to", style: const TextStyle(color: Colors.grey, fontSize: 12)),
                 ],
               ),

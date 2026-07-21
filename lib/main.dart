@@ -27,12 +27,19 @@ class TripEaseApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           title: 'TripEase',
           theme: ThemeData(
-            colorSchemeSeed: Colors.teal,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF1E88E5),
+              primary: const Color(0xFF1E88E5),
+            ),
             useMaterial3: true,
             brightness: Brightness.light,
           ),
           darkTheme: ThemeData(
-            colorSchemeSeed: Colors.teal,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF1E88E5),
+              primary: const Color(0xFF1E88E5),
+              brightness: Brightness.dark,
+            ),
             useMaterial3: true,
             brightness: Brightness.dark,
           ),
