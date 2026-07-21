@@ -7,6 +7,7 @@ class Trip {
   List<String> itinerary;
   int? cluster;
   String? category;
+  String? imageUrl;
 
   Trip({
     this.id,
@@ -17,6 +18,7 @@ class Trip {
     this.itinerary = const [],
     this.cluster,
     this.category,
+    this.imageUrl,
   });
 
   Map<String, dynamic> toJson() => {
@@ -27,6 +29,7 @@ class Trip {
     'itinerary': itinerary,
     'cluster': cluster,
     'category': category,
+    'imageUrl': imageUrl,
   };
 
   factory Trip.fromJson(Map<String, dynamic> json, {String? docId}) => Trip(
@@ -38,5 +41,6 @@ class Trip {
     itinerary: List<String>.from(json['itinerary']),
     cluster: json['cluster'],
     category: json['category'],
+    imageUrl: json['imageUrl'],
   );
 }

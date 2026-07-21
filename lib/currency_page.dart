@@ -75,16 +75,34 @@ class _CurrencyPageState extends State<CurrencyPage> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(25),
-              decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(15)),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark 
+                    ? Colors.blue.shade900.withOpacity(0.2) 
+                    : Colors.blue.shade50, 
+                borderRadius: BorderRadius.circular(15)
+              ),
               child: Column(
                 children: [
-                  const Text("Result"),
+                  Text(
+                    "Result",
+                    style: TextStyle(
+                      color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : Colors.black87
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   _isLoading 
                     ? const CircularProgressIndicator() 
                     : Text("${(_inputAmount * _rate).toStringAsFixed(2)} $_to", 
-                        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Color(0xFF1E88E5))),
-                  Text("1 $_from = ${_rate.toStringAsFixed(4)} $_to", style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                        style: TextStyle(
+                          fontSize: 32, 
+                          fontWeight: FontWeight.bold, 
+                          color: Theme.of(context).brightness == Brightness.dark ? Colors.blue[200] : const Color(0xFF1E88E5)
+                        )),
+                  Text("1 $_from = ${_rate.toStringAsFixed(4)} $_to", 
+                    style: TextStyle(
+                      color: Theme.of(context).brightness == Brightness.dark ? Colors.white60 : Colors.grey, 
+                      fontSize: 12
+                    )),
                 ],
               ),
             ),

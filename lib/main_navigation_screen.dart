@@ -7,6 +7,7 @@ import 'package:tripease/service/ml_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:tripease/account_settings_screen.dart';
 import 'package:tripease/services/auth_service.dart';
+import 'package:tripease/service/image_service.dart';
 import 'package:tripease/services/firestore_service.dart';
 
 import 'currency_page.dart';
@@ -204,8 +205,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   Widget _navIcon(IconData icon, int index) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isSelected = _currentIndex == index;
     return IconButton(
-      icon: Icon(icon, color: _currentIndex == index ? const Color(0xFF1E88E5) : Colors.grey),
+      icon: Icon(
+        icon, 
+        color: isSelected 
+            ? (isDark ? Colors.blue[300] : const Color(0xFF1E88E5)) 
+            : (isDark ? Colors.white54 : Colors.grey)
+      ),
       onPressed: () => setState(() => _currentIndex = index),
     );
   }
@@ -238,45 +246,89 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             );
           },
           child: Card(
-            child: ListTile(
+            clipBehavior: Clip.antiAlias,
+            elevation: 4,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+            child: InkWell(
               onTap: () => _showTripDetails(ctx, upcomingTrips[i]),
-              leading: const CircleAvatar(child: Icon(Icons.flight_takeoff)),
-              title: Text(
-                upcomingTrips[i].destination, 
-                style: const TextStyle(fontWeight: FontWeight.bold),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text("${DateFormat.yMMMd().format(upcomingTrips[i].date)} (${upcomingTrips[i].days} Days)"),
-                  const SizedBox(height: 4),
-                  Text(
-                    "Budget: RM ${upcomingTrips[i].budget.toStringAsFixed(0)}", 
-                    style: const TextStyle(color: Color(0xFF1E88E5), fontSize: 12, fontWeight: FontWeight.bold)
+              child: Container(
+                height: 120,
+                decoration: BoxDecoration(
+                  image: upcomingTrips[i].imageUrl != null
+                      ? DecorationImage(
+                          image: NetworkImage(upcomingTrips[i].imageUrl!),
+                          fit: BoxFit.cover,
+                          colorFilter: ColorFilter.mode(
+                            Colors.black.withOpacity(0.4),
+                            BlendMode.darken,
+                          ),
+                        )
+                      : null,
+                  color: upcomingTrips[i].imageUrl == null ? const Color(0xFF1E88E5) : null,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              upcomingTrips[i].destination,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                shadows: [Shadow(color: Colors.black45, blurRadius: 4, offset: Offset(1, 1))],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              "${DateFormat.yMMMd().format(upcomingTrips[i].date)} • ${upcomingTrips[i].days} Days",
+                              style: const TextStyle(color: Colors.white, fontSize: 14),
+                            ),
+                            const SizedBox(height: 8),
+                            if (upcomingTrips[i].category != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.3),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  upcomingTrips[i].category!,
+                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, color: Colors.white),
+                            onPressed: () => _showDeleteConfirmation(ctx, upcomingTrips[i]),
+                          ),
+                          Text(
+                            "RM ${upcomingTrips[i].budget.toStringAsFixed(0)}",
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              shadows: [Shadow(color: Colors.black45, blurRadius: 4, offset: Offset(1, 1))],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  if (upcomingTrips[i].category != null) ...[
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.blue.withOpacity(0.1), 
-                        borderRadius: BorderRadius.circular(4)
-                      ),
-                      child: Text(
-                        upcomingTrips[i].category!, 
-                        style: const TextStyle(color: Colors.blue, fontSize: 10, fontWeight: FontWeight.bold)
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
-                onPressed: () {
-                  _showDeleteConfirmation(ctx, upcomingTrips[i]);
-                },
+                ),
               ),
             ),
           ),
@@ -337,17 +389,30 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   controller: scrollController,
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                   children: [
-                    Text(trip.destination, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF1E88E5))),
+                    Text(
+                      trip.destination, 
+                      style: TextStyle(
+                        fontSize: 24, 
+                        fontWeight: FontWeight.bold, 
+                        color: Theme.of(ctx).brightness == Brightness.dark ? Colors.blue[200] : const Color(0xFF1E88E5)
+                      )
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       "${DateFormat.yMMMd().format(trip.date)} • ${trip.days} Days",
-                      style: const TextStyle(color: Colors.grey, fontSize: 16),
+                      style: TextStyle(
+                        color: Theme.of(ctx).brightness == Brightness.dark ? Colors.white70 : Colors.grey[600], 
+                        fontSize: 16
+                      ),
                     ),
                     if (trip.category != null) ...[
                       const SizedBox(height: 8),
                       Text(
                         "Trip Type: ${trip.category}",
-                        style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: Theme.of(ctx).brightness == Brightness.dark ? Colors.blue[300] : Colors.blue[700], 
+                          fontWeight: FontWeight.bold
+                        ),
                       ),
                     ],
                     const SizedBox(height: 16),
@@ -368,7 +433,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                               Expanded(
                                 child: Text(
                                   "Flight tickets are excluded from this budget.",
-                                  style: TextStyle(color: Colors.orange[800], fontSize: 12, fontWeight: FontWeight.bold),
+                                  style: TextStyle(
+                                    color: Theme.of(context).brightness == Brightness.dark ? Colors.orange[300] : Colors.orange[800], 
+                                    fontSize: 12, 
+                                    fontWeight: FontWeight.bold
+                                  ),
                                 ),
                               ),
                             ],
@@ -382,12 +451,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text("Hotel & Activity Budget", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                    Text(
+                                      "Hotel & Activity Budget", 
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold, 
+                                        fontSize: 14,
+                                        color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black87
+                                      )
+                                    ),
                                     const SizedBox(height: 8),
                                     Container(
                                       padding: const EdgeInsets.all(8),
                                       decoration: BoxDecoration(
-                                        color: Colors.white,
+                                        color: Theme.of(context).brightness == Brightness.dark 
+                                            ? Colors.white.withOpacity(0.1) 
+                                            : Colors.white,
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(color: const Color(0xFF1E88E5).withOpacity(0.1)),
                                       ),
@@ -396,17 +474,33 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                         children: [
                                           Row(
                                             children: [
-                                              const Expanded(
-                                                child: Text("Recommended for Hotels:", style: TextStyle(fontSize: 12)),
+                                              Expanded(
+                                                child: Text(
+                                                  "Recommended for Hotels:", 
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black87
+                                                  )
+                                                ),
                                               ),
                                               const SizedBox(width: 4),
-                                              Text("RM ${(trip.budget * 0.6).toStringAsFixed(2)}", style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1E88E5))),
+                                              Text(
+                                                "RM ${(trip.budget * 0.6).toStringAsFixed(2)}", 
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.bold, 
+                                                  color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF64B5F6) : const Color(0xFF1E88E5)
+                                                )
+                                              ),
                                             ],
                                           ),
                                           const SizedBox(height: 4),
-                                          const Text(
+                                          Text(
                                             "*Suggested allocation for quality accommodation.",
-                                            style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: Colors.grey),
+                                            style: TextStyle(
+                                              fontSize: 10, 
+                                              fontStyle: FontStyle.italic, 
+                                              color: Theme.of(context).brightness == Brightness.dark ? Colors.white60 : Colors.grey
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -421,7 +515,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                     const SizedBox(height: 4),
                                     Text(
                                       "Activities Cost: RM ${_calculateTotalSpent(trip.itinerary).toStringAsFixed(2)} / RM ${trip.budget.toStringAsFixed(2)}",
-                                      style: TextStyle(color: Colors.blue[700], fontSize: 13, fontWeight: FontWeight.w500),
+                                      style: TextStyle(
+                                        color: Theme.of(context).brightness == Brightness.dark ? Colors.blue[200] : Colors.blue[700], 
+                                        fontSize: 13, 
+                                        fontWeight: FontWeight.w500
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -435,7 +533,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text("Itinerary", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text(
+                          "Itinerary", 
+                          style: TextStyle(
+                            fontSize: 18, 
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(ctx).brightness == Brightness.dark ? Colors.white : Colors.black87
+                          )
+                        ),
                         TextButton.icon(
                           onPressed: () => _editActivity(ctx, trip, -1, setModalState),
                           icon: const Icon(Icons.add, size: 18),
@@ -445,12 +550,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     ),
                     const SizedBox(height: 12),
                     if (trip.itinerary.isEmpty)
-                      const Center(child: Padding(padding: EdgeInsets.all(40), child: Text("No itinerary generated yet.")))
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(40), 
+                          child: Text(
+                            "No itinerary generated yet.",
+                            style: TextStyle(
+                              color: Theme.of(ctx).brightness == Brightness.dark ? Colors.white70 : Colors.grey[600]
+                            ),
+                          )
+                        )
+                      )
                     else
                       ...trip.itinerary.asMap().entries.map((entry) {
                         final index = entry.key;
                         final rawLine = entry.value;
                         final isDayHeader = rawLine.startsWith('Day');
+                        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+                        
                         return Container(
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: EdgeInsets.symmetric(
@@ -458,11 +575,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                               vertical: isDayHeader ? 14 : 10
                           ),
                           decoration: BoxDecoration(
-                            color: isDayHeader ? const Color(0xFF1E88E5).withOpacity(0.1) : Colors.transparent,
+                            color: isDayHeader 
+                                ? const Color(0xFF1E88E5).withOpacity(isDark ? 0.2 : 0.1) 
+                                : Colors.transparent,
                             borderRadius: BorderRadius.circular(10),
                             border: isDayHeader
                                 ? Border.all(color: const Color(0xFF1E88E5).withOpacity(0.3))
-                                : Border.all(color: Colors.grey.withOpacity(0.1)),
+                                : Border.all(color: Colors.grey.withOpacity(isDark ? 0.2 : 0.1)),
                           ),
                           child: Row(
                             children: [
@@ -473,12 +592,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                     fontSize: isDayHeader ? 16 : 14,
                                     height: 1.5,
                                     fontWeight: isDayHeader ? FontWeight.bold : FontWeight.w400,
-                                    color: isDayHeader ? Colors.blue[900] : null,
+                                    color: isDayHeader 
+                                        ? (isDark ? Colors.blue[200] : Colors.blue[900])
+                                        : (isDark ? Colors.white : Colors.black87),
                                   ),
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.edit, size: 16, color: Colors.grey),
+                                icon: Icon(Icons.edit, size: 16, color: isDark ? Colors.white60 : Colors.grey),
                                 onPressed: () => _editActivity(ctx, trip, index, setModalState),
                               ),
                             ],
@@ -618,9 +739,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     const SizedBox(height: 10),
                     Text(
                       displayName,
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)
+                      style: TextStyle(
+                        fontSize: 22, 
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black87
+                      )
                     ),
-                    Text(user?.email ?? "Not logged in", style: const TextStyle(color: Colors.grey)),
+                    Text(
+                      user?.email ?? "Not logged in", 
+                      style: TextStyle(
+                        color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : Colors.grey
+                      )
+                    ),
                     const SizedBox(height: 5),
                     // UID removed
                   ],
@@ -767,10 +897,25 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   Widget _statItem(String label, String value) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    
     return Column(
       children: [
-        Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1E88E5))),
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+        Text(
+          value, 
+          style: TextStyle(
+            fontSize: 20, 
+            fontWeight: FontWeight.bold, 
+            color: isDark ? Colors.blue[200] : const Color(0xFF1E88E5)
+          )
+        ),
+        Text(
+          label, 
+          style: TextStyle(
+            color: isDark ? Colors.white70 : Colors.grey, 
+            fontSize: 12
+          )
+        ),
       ],
     );
   }
@@ -1209,7 +1354,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         generatedItinerary = _getTemplateItinerary(activeCluster, finalDestination, days);
                       }
 
-                      // 2. Artificial delay based on "hardness"
+                      // 3. Fetch Destination Image from Unsplash
+                      final String? imageUrl = await ImageService.fetchDestinationImage(finalDestination);
+
+                      // 4. Artificial delay based on "hardness"
                       int waitTime = (days > 7 || budget > 5000) ? 5000 : 3000;
                       final elapsed = DateTime.now().difference(startTime).inMilliseconds;
                       if (elapsed < waitTime) {
@@ -1224,6 +1372,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         itinerary: generatedItinerary,
                         cluster: activeCluster,
                         category: category,
+                        imageUrl: imageUrl,
                       );
 
                       try {
