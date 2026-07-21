@@ -1,18 +1,19 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tripease/trip.dart';
 import 'package:tripease/main.dart';
 import 'package:tripease/service/ml_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:tripease/services/auth_service.dart';
+import 'package:tripease/services/firestore_service.dart';
 
 import 'currency_page.dart';
 
 // --- MAIN NAVIGATION HOLDER ---
 class MainNavigationScreen extends StatefulWidget {
-  const MainNavigationScreen({super.key});
+  final String uid;
+  const MainNavigationScreen({super.key, required this.uid});
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
@@ -21,30 +22,41 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
   final List<Trip> _myTrips = []; // Shared list for the whole app
   bool _isLoading = false;
+  late final FirestoreService _firestoreService;
+  StreamSubscription? _tripsSubscription;
 
   @override
   void initState() {
     super.initState();
-    _loadTrips();
+    debugPrint("Initializing MainNavigationScreen for UID: ${widget.uid}");
+    _firestoreService = FirestoreService(uid: widget.uid);
+    _listenToTrips();
   }
 
-  Future<void> _loadTrips() async {
-    final prefs = await SharedPreferences.getInstance();
-    final String? tripsJson = prefs.getString('my_trips');
-    if (tripsJson != null) {
-      final List<dynamic> decoded = jsonDecode(tripsJson);
-      setState(() {
-        _myTrips.clear();
-        _myTrips.addAll(decoded.map((item) => Trip.fromJson(item)).toList());
-      });
-    }
+  @override
+  void dispose() {
+    _tripsSubscription?.cancel();
+    super.dispose();
   }
 
-  Future<void> _saveTrips() async {
-    final prefs = await SharedPreferences.getInstance();
-    final String encoded = jsonEncode(_myTrips.map((trip) => trip.toJson()).toList());
-    await prefs.setString('my_trips', encoded);
+  void _listenToTrips() {
+    setState(() => _isLoading = true);
+    _tripsSubscription?.cancel();
+    _tripsSubscription = _firestoreService.tripsStream.listen((trips) {
+      if (mounted) {
+        setState(() {
+          _myTrips.clear();
+          _myTrips.addAll(trips);
+          _isLoading = false;
+        });
+      }
+    }, onError: (error) {
+      debugPrint("Firestore Stream Error: $error");
+      if (mounted) setState(() => _isLoading = false);
+    });
   }
+
+  // We now use Firestore streams instead of local SharedPreferences
 
   final List<String> _suggestedPlaces = [
     // From Travel details dataset & travel_budget
@@ -244,9 +256,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             trailing: IconButton(
               icon: const Icon(Icons.delete_outline, color: Colors.red),
               onPressed: () {
-                // Find index in original list to delete
-                final originalIndex = _myTrips.indexOf(upcomingTrips[i]);
-                _showDeleteConfirmation(ctx, originalIndex);
+                _showDeleteConfirmation(ctx, upcomingTrips[i]);
               },
             ),
           ),
@@ -255,7 +265,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  void _showDeleteConfirmation(BuildContext context, int index) {
+  void _showDeleteConfirmation(BuildContext context, Trip trip) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -268,11 +278,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ),
           TextButton(
             onPressed: () async {
-              setState(() {
-                _myTrips.removeAt(index);
-              });
-              await _saveTrips();
-              Navigator.pop(ctx);
+              if (trip.id != null) {
+                await _firestoreService.deleteTrip(trip.id!);
+              }
+              if (context.mounted) Navigator.pop(ctx);
             },
             child: const Text("Delete", style: TextStyle(color: Colors.red)),
           ),
@@ -484,7 +493,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 setState(() {
                   trip.itinerary.removeAt(index);
                 });
-                await _saveTrips();
+                // Sync changes to Firestore
+                await _firestoreService.updateTrip(trip);
                 setModalState(() {});
                 Navigator.pop(dCtx);
               },
@@ -500,7 +510,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   trip.itinerary[index] = controller.text;
                 }
               });
-              await _saveTrips();
+              await _firestoreService.updateTrip(trip);
               setModalState(() {});
               Navigator.pop(dCtx);
             },
@@ -579,6 +589,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 const SizedBox(height: 10),
                 Text(user?.email?.split('@')[0] ?? "User", style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
                 Text(user?.email ?? "Not logged in", style: const TextStyle(color: Colors.grey)),
+                const SizedBox(height: 5),
+                Text("UID: ${widget.uid}", style: const TextStyle(color: Colors.grey, fontSize: 10)),
               ],
             ),
           ),
@@ -586,6 +598,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           _buildStatsRow(),
           const SizedBox(height: 30),
           const Divider(),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8.0),
+            child: Text("General", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ),
           ValueListenableBuilder<ThemeMode>(
             valueListenable: themeNotifier,
             builder: (context, currentMode, child) {
@@ -651,20 +667,57 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.settings),
+            leading: const Icon(Icons.manage_accounts),
             title: const Text("Account Settings"),
-            onTap: () {},
+            onTap: () {
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text("Account Settings"),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.delete_forever, color: Colors.red),
+                        title: const Text("Delete Account", style: TextStyle(color: Colors.red)),
+                        subtitle: const Text("Permanently remove all your data"),
+                        onTap: () {
+                          Navigator.pop(context); // Close settings dialog
+                          _showDeleteAccountConfirmation(context);
+                        },
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text("Close"),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
           ListTile(
             leading: const Icon(Icons.help_outline),
             title: const Text("Help & Support"),
             onTap: () {},
           ),
+          const Divider(),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            child: Text("Danger Zone", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.red)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete_forever, color: Colors.red),
+            title: const Text("Delete Account", style: TextStyle(color: Colors.red)),
+            subtitle: const Text("This cannot be undone"),
+            onTap: () => _showDeleteAccountConfirmation(context),
+          ),
           ListTile(
             leading: const Icon(Icons.logout, color: Colors.red),
             title: const Text("Logout", style: TextStyle(color: Colors.red)),
             onTap: () async {
-              // Use AuthService to sign out of both Firebase and Google
               await AuthService().signOut();
             },
           ),
@@ -695,6 +748,76 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.teal)),
         Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
       ],
+    );
+  }
+
+  void _showDeleteAccountConfirmation(BuildContext context) {
+    final reasonController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Permanently Delete Account?"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              "This will delete all your trips, settings, and profile information. "
+              "This action is permanent and cannot be undone."
+            ),
+            const SizedBox(height: 16),
+            const Text("Help us improve: Why are you leaving? (Optional)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: reasonController,
+              decoration: const InputDecoration(
+                hintText: "e.g. Too expensive, missing features...",
+                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
+              maxLines: 2,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () async {
+              final reason = reasonController.text.trim();
+              Navigator.pop(ctx); // Close confirmation
+              
+              // Show a loading overlay
+              showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (loadingCtx) => const Center(child: CircularProgressIndicator()),
+              );
+
+              try {
+                await AuthService().deleteAccount(reason: reason.isNotEmpty ? reason : null);
+                if (context.mounted) {
+                  Navigator.pop(context); // Remove loading
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Account deleted successfully"))
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  Navigator.pop(context); // Remove loading
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text("Error: $e"))
+                  );
+                }
+              }
+            },
+            child: const Text("Delete Everything", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -902,12 +1025,59 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                       lastDate: DateTime(2030),
                       initialDateRange: selectedRange,
                       builder: (context, child) {
+                        // Use sCtx or the local context to determine brightness
+                        final isDark = Theme.of(context).brightness == Brightness.dark;
+                        
+                        if (!isDark) {
+                          return Theme(
+                            data: Theme.of(context).copyWith(
+                              colorScheme: const ColorScheme.light(
+                                primary: Colors.teal,
+                                onPrimary: Colors.white,
+                                onSurface: Colors.black,
+                              ),
+                            ),
+                            child: child!,
+                          );
+                        }
+
                         return Theme(
-                          data: Theme.of(context).copyWith(
-                            colorScheme: const ColorScheme.light(
-                              primary: Colors.teal,
-                              onPrimary: Colors.white,
-                              onSurface: Colors.black,
+                          data: ThemeData.dark(useMaterial3: true).copyWith(
+                            colorScheme: const ColorScheme.dark(
+                              primary: Colors.tealAccent,
+                              onPrimary: Colors.black,
+                              surface: Color(0xFF121212),
+                              onSurface: Colors.white,
+                              onSurfaceVariant: Colors.white,
+                            ),
+                            appBarTheme: const AppBarTheme(
+                              backgroundColor: Color(0xFF121212),
+                              foregroundColor: Colors.white,
+                              iconTheme: IconThemeData(color: Colors.white),
+                              actionsIconTheme: IconThemeData(color: Colors.white),
+                            ),
+                            datePickerTheme: DatePickerThemeData(
+                              backgroundColor: const Color(0xFF121212),
+                              headerBackgroundColor: const Color(0xFF121212),
+                              headerForegroundColor: Colors.white,
+                              // Explicitly fix Range Picker Header colors for Dark Mode
+                              rangePickerHeaderBackgroundColor: const Color(0xFF121212),
+                              rangePickerHeaderForegroundColor: Colors.white,
+                              rangePickerHeaderHeadlineStyle: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                              rangePickerHeaderHelpStyle: const TextStyle(color: Colors.white70, fontSize: 12),
+                              
+                              dayForegroundColor: WidgetStateProperty.resolveWith((states) {
+                                if (states.contains(WidgetState.selected)) return Colors.black;
+                                return Colors.white;
+                              }),
+                              yearForegroundColor: WidgetStateProperty.all(Colors.white),
+                            ),
+                            // Ensure the 'Save' button is visible
+                            textButtonTheme: TextButtonThemeData(
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
                             ),
                           ),
                           child: child!,
@@ -1075,17 +1245,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         }
                       }
 
-                      // Fallback logic if ML prediction still returns null
-                      if (activeCluster == null) {
-                        double perDay = budget / days;
-                        if (perDay < 150) {
-                          activeCluster = 0; // Budget
-                        } else if (perDay > 600) {
-                          activeCluster = 1; // Luxury
-                        } else {
-                          activeCluster = 2; // Moderate
-                        }
-                      }
 
                       // Generate Details based on the result
                       final category = _getCategoryName(activeCluster);
@@ -1103,19 +1262,27 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         await Future.delayed(Duration(milliseconds: waitTime - elapsed));
                       }
 
-                      setState(() {
-                        _myTrips.add(Trip(
-                          destination: finalDestination,
-                          date: selectedRange!.start,
-                          days: days,
-                          budget: budget,
-                          itinerary: generatedItinerary,
-                          cluster: activeCluster,
-                          category: category,
-                        ));
-                      });
+                      final newTrip = Trip(
+                        destination: finalDestination,
+                        date: selectedRange!.start,
+                        days: days,
+                        budget: budget,
+                        itinerary: generatedItinerary,
+                        cluster: activeCluster,
+                        category: category,
+                      );
 
-                      await _saveTrips();
+                      try {
+                        await _firestoreService.addTrip(newTrip);
+                        debugPrint("Trip successfully added to Firestore!");
+                      } catch (e) {
+                        debugPrint("FIRESTORE ERROR: $e");
+                        if (sCtx.mounted) {
+                          ScaffoldMessenger.of(sCtx).showSnackBar(
+                            SnackBar(content: Text("Failed to save trip: $e"), backgroundColor: Colors.red),
+                          );
+                        }
+                      }
 
                       setModalState(() {
                         _isLoading = false;

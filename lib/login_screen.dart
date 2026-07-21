@@ -89,7 +89,11 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.flight_takeoff, size: 80, color: Colors.white),
+                Image.asset(
+                  'assets/images/logo.png',
+                  height: 120,
+                  fit: BoxFit.contain,
+                ),
                 const SizedBox(height: 10),
                 const Text(
                   "TripEase",
@@ -104,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   "Your AI Travel Companion",
                   style: TextStyle(color: Colors.white70, fontSize: 14),
                 ),
-                const SizedBox(height: 40),
+                const SizedBox(height: 30),
                 Card(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   elevation: 10,

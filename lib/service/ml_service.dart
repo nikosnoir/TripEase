@@ -28,7 +28,7 @@ class MLService {
           'days': days,
           'activity_level': activityLevel,
         }),
-      );
+      ).timeout(const Duration(seconds: 3)); // Add timeout so it doesn't hang
 
       if (response.statusCode == 200) {
 

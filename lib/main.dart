@@ -47,7 +47,10 @@ class TripEaseApp extends StatelessWidget {
               }
               // If user is logged in, show Navigation. Otherwise, show Login.
               if (snapshot.hasData) {
-                return const MainNavigationScreen();
+                return MainNavigationScreen(
+                  key: ValueKey(snapshot.data!.uid),
+                  uid: snapshot.data!.uid,
+                );
               }
               return const LoginScreen();
             },

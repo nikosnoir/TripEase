@@ -1,4 +1,5 @@
 class Trip {
+  String? id; // Unique ID from Firestore
   String destination;
   DateTime date;
   int days;
@@ -8,6 +9,7 @@ class Trip {
   String? category;
 
   Trip({
+    this.id,
     required this.destination,
     required this.date,
     required this.days,
@@ -27,7 +29,8 @@ class Trip {
     'category': category,
   };
 
-  factory Trip.fromJson(Map<String, dynamic> json) => Trip(
+  factory Trip.fromJson(Map<String, dynamic> json, {String? docId}) => Trip(
+    id: docId,
     destination: json['destination'],
     date: DateTime.parse(json['date']),
     days: json['days'],
